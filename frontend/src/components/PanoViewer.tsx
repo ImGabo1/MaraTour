@@ -13,6 +13,37 @@ interface Props {
 type GyroState = "off" | "on" | "denied";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const RAD = Math.PI / 180;
+/** Lleva un ángulo en radianes al rango (-π, π]. */
+const wrapPi = (a: number) => {
+  let r = a % (2 * Math.PI);
+  if (r > Math.PI) r -= 2 * Math.PI;
+  if (r <= -Math.PI) r += 2 * Math.PI;
+  return r;
+};
+/** Inclinación (grados arriba/abajo) que equivale a recorrer todo el desplazamiento vertical disponible. */
+const PITCH_RANGE_DEG = 40;
+
+/**
+ * Hacia dónde apunta la parte de atrás del teléfono (la "ventana" por la que se mira) a partir de los
+ * ángulos W3C alpha/beta/gamma (rotaciones Z-X'-Y''). Se usa la dirección y no alpha directo, porque con
+ * el teléfono en vertical alpha se mezcla con gamma y salta cerca de beta = 90° (ahí se "buguea").
+ * Devuelve rumbo (rad, aumenta al girar a la derecha) y elevación (rad, positivo = mirar hacia arriba).
+ * No depende de la orientación de pantalla (girar la pantalla rota el teléfono sobre su eje Z).
+ */
+function lookAngles(alphaDeg: number, betaDeg: number, gammaDeg: number) {
+  const a = alphaDeg * RAD;
+  const b = betaDeg * RAD;
+  const g = gammaDeg * RAD;
+  // Eje Z del dispositivo (sale de la pantalla hacia el usuario) en coordenadas del mundo (E, N, arriba).
+  const zx = Math.cos(a) * Math.sin(g) + Math.sin(a) * Math.sin(b) * Math.cos(g);
+  const zy = Math.sin(a) * Math.sin(g) - Math.cos(a) * Math.sin(b) * Math.cos(g);
+  const zz = Math.cos(b) * Math.cos(g);
+  const fx = -zx;
+  const fy = -zy;
+  const fz = -zz;
+  return { yaw: Math.atan2(fx, fy), pitch: Math.asin(clamp(fz, -1, 1)), horizontal: Math.hypot(fx, fy) };
+}
 
 /**
  * Visor panorámico sin librerías: dibuja la imagen en un <canvas> repetida en horizontal.
@@ -29,7 +60,16 @@ export function PanoViewer({ src, title, onClose }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const view = useRef({ x: 0, pitch: 0, idle: true });
+  const view = useRef({
+    x: 0,
+    pitch: 0,
+    idle: true,
+    // Giroscopio: objetivo (t) y valor suavizado (g). Yaw en radianes acumulados; pitch normalizado -1..1.
+    tYaw: 0,
+    gYaw: 0,
+    tPitch: 0,
+    gPitch: 0,
+  });
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -121,9 +161,14 @@ export function PanoViewer({ src, title, onClose }: Props) {
           if (v.idle && !reduceMotion) v.x += (dt / 1000) * (w / 60); // vuelta completa en ~60 s
           const maxShift = (h - canvas.height) / 2;
           v.pitch = clamp(v.pitch, -maxShift, maxShift);
-          const y = -maxShift + v.pitch;
+          // Suavizado exponencial del giroscopio (≈70 ms): quita el temblor sin dar sensación de retraso.
+          const k = 1 - Math.exp(-dt / 70);
+          v.gYaw += (v.tYaw - v.gYaw) * k;
+          v.gPitch += (v.tPitch - v.gPitch) * k;
+          const y = -maxShift + clamp(v.pitch + v.gPitch * maxShift, -maxShift, maxShift);
+          const shiftX = v.x + v.gYaw * (w / (2 * Math.PI));
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          for (let x = -(((v.x % w) + w) % w); x < canvas.width; x += w) {
+          for (let x = -(((shiftX % w) + w) % w); x < canvas.width; x += w) {
             ctx.drawImage(img, x, y, w, h);
           }
         }
@@ -139,34 +184,54 @@ export function PanoViewer({ src, title, onClose }: Props) {
     };
   }, [status]);
 
-  // Giroscopio
+  // Giroscopio: la imagen queda "fija en el espacio" y el teléfono es la ventana (1 vuelta = 360°).
   useEffect(() => {
     if (gyro !== "on") return;
-    let lastAlpha: number | null = null;
+    const v = view.current;
+    let lastYaw: number | null = null;
+    let yawAcc = 0;
+    let gotData = false;
+
     const onOrientation = (e: DeviceOrientationEvent) => {
-      const canvas = canvasRef.current;
-      const img = imgRef.current;
-      if (!canvas || !img || img.naturalHeight === 0) return;
-      const v = view.current;
-      v.idle = false;
-      const h = canvas.height * 1.3;
-      const w = img.naturalWidth * (h / img.naturalHeight);
-      if (e.alpha != null) {
-        if (lastAlpha != null) {
-          let d = e.alpha - lastAlpha;
-          if (d > 180) d -= 360;
-          if (d < -180) d += 360;
-          v.x -= d * (w / 360);
-        }
-        lastAlpha = e.alpha;
+      // Escritorio y sensores ausentes disparan un evento con todo en null: se ignora.
+      if (e.alpha == null || e.beta == null || e.gamma == null) return;
+      const { yaw, pitch, horizontal } = lookAngles(e.alpha, e.beta, e.gamma);
+      if (!gotData) {
+        gotData = true;
+        v.idle = false;
+        v.tYaw = 0;
+        v.gYaw = 0;
       }
-      if (e.beta != null) {
-        const tilt = clamp(e.beta - 90, -45, 45) / 45;
-        v.pitch = tilt * ((h - canvas.height) / 2);
+      // Apuntando casi recto arriba o abajo el rumbo no está definido: se conserva el último.
+      if (horizontal > 0.2) {
+        if (lastYaw != null) yawAcc += wrapPi(yaw - lastYaw);
+        lastYaw = yaw;
+        v.tYaw = yawAcc;
       }
+      v.tPitch = clamp(pitch / (PITCH_RANGE_DEG * RAD), -1, 1);
     };
     window.addEventListener("deviceorientation", onOrientation);
-    return () => window.removeEventListener("deviceorientation", onOrientation);
+
+    // Si en 2 s no llega ningún dato (sin sensor), se avisa en vez de dejar el botón "encendido" sin efecto.
+    const watchdog = window.setTimeout(() => {
+      if (!gotData) setGyro("denied");
+    }, 2000);
+
+    return () => {
+      window.removeEventListener("deviceorientation", onOrientation);
+      window.clearTimeout(watchdog);
+      // Al volver al modo táctil, la vista se queda donde estaba (se funde el giro en el desplazamiento).
+      const canvas = canvasRef.current;
+      const img = imgRef.current;
+      if (canvas && img && img.naturalHeight > 0) {
+        const h = canvas.height * 1.3;
+        const w = img.naturalWidth * (h / img.naturalHeight);
+        const maxShift = (h - canvas.height) / 2;
+        v.x += v.gYaw * (w / (2 * Math.PI));
+        v.pitch = clamp(v.pitch + v.gPitch * maxShift, -maxShift, maxShift);
+      }
+      v.tYaw = v.gYaw = v.tPitch = v.gPitch = 0;
+    };
   }, [gyro]);
 
   const toggleGyro = useCallback(async () => {

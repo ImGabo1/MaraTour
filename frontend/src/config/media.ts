@@ -31,8 +31,8 @@ export interface PlaceMediaEntry {
  * los nombres reales de las fotos. Ejemplo:
  *
  *   "teatro-baralt": {
- *     cover: "/media/sitios/teatro-baralt/fachada.jpg",
- *     gallery: ["/media/sitios/teatro-baralt/sala.jpg", "/media/sitios/teatro-baralt/palco.jpg"],
+ *     cover: "/media/sitios/teatro-baralt/portada.jpg",
+ *     gallery: ["/media/sitios/teatro-baralt/foto-01.jpg", "/media/sitios/teatro-baralt/foto-02.jpg"],
  *     pano: "/media/sitios/teatro-baralt/360.jpg",
  *   },
  */

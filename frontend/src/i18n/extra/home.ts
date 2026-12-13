@@ -9,6 +9,15 @@ const es = {
   "home.hero.searchButton": "Explorar",
   "home.hero.topics": "Temas",
 
+  // Banda de la Chinita
+  "home.chinita.aria": "La Chinita, las maracas y el cuatro de Maracaibo",
+  "home.chinita.figure": "Silueta de la Virgen de Chiquinquirá dibujada con constelaciones",
+  "home.chinita.kicker": "Fe, música y lago",
+  "home.chinita.title": "La Chinita nos alumbra el camino",
+  "home.chinita.text":
+    "Entre constelaciones, maracas y cuatros, Maracaibo te recibe con su devoción y su tambor. Sigue bajando: la ciudad se descubre paso a paso.",
+  "home.chinita.caption": "18 de noviembre · Día de la Chinita",
+
   // Postales
   "home.carousel.eyebrow": "Maracaibo, en imágenes",
   "home.carousel.title": "Postales de la ciudad",
@@ -105,6 +114,15 @@ const en: Record<keyof typeof es, string> = {
   "home.hero.searchPlaceholder": "Search for a place, a flavor or a plan…",
   "home.hero.searchButton": "Explore",
   "home.hero.topics": "Topics",
+
+  // Chinita band
+  "home.chinita.aria": "The Chinita, the maracas and the cuatro of Maracaibo",
+  "home.chinita.figure": "Silhouette of the Virgin of Chiquinquirá drawn with constellations",
+  "home.chinita.kicker": "Faith, music and lake",
+  "home.chinita.title": "The Chinita lights our way",
+  "home.chinita.text":
+    "Among constellations, maracas and cuatros, Maracaibo welcomes you with its devotion and its drum. Keep scrolling: the city reveals itself step by step.",
+  "home.chinita.caption": "November 18 · Day of the Chinita",
 
   "home.carousel.eyebrow": "Maracaibo, in pictures",
   "home.carousel.title": "Postcards from the city",

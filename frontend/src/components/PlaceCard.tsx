@@ -23,7 +23,7 @@ export function PlaceCard({ place: rawPlace, onOpen, onToggleSave, saved = false
   const { t } = useI18n();
   const { place, profile } = useLocalizedPlace(rawPlace);
   const category = categoryBySlug(primaryCategory(place));
-  const popular = isPopular(popularityScore(place.slug));
+  const popular = isPopular(popularityScore(place.slug), place.slug);
 
   return (
     <article className="mt-card mt-lift">

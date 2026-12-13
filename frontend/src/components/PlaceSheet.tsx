@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MAP_IMAGE } from "../config";
+import { PLACEHOLDER_COVER } from "../config/media";
 import { categoryBySlug } from "../data/categories";
 import { useLocalizedPlace } from "../hooks/useLocalizedPlace";
 import { useI18n } from "../i18n/I18nProvider";
@@ -10,16 +11,21 @@ import { popularityScore } from "../lib/popularity";
 import { boundsFor, project, projectMercator } from "../lib/projection";
 import type { Place } from "../types";
 import { PlaceImage } from "./PlaceImage";
+import { PlaceEmblem } from "./PlaceEmblem";
 import { MAP_H, MAP_W, MapBackdrop } from "./MapBackdrop";
 import {
   CategoryIcon,
+  IconArrowLeft,
+  IconArrowRight,
   IconCheck,
   IconClock,
   IconClose,
   IconCopy,
+  IconExpand,
   IconExternal,
   IconHeart,
   IconMapPin,
+  IconPlay,
   IconRotate,
   IconShare,
   IconSparkles,
@@ -42,6 +48,36 @@ interface Props {
 }
 
 type Toast = "link" | "address" | null;
+
+interface MediaItem {
+  kind: "photo" | "video";
+  url: string;
+  /** Foto de portada para la miniatura del video. */
+  poster?: string;
+}
+
+/**
+ * Medios de la ficha en orden: portada y galería, con el video intercalado
+ * después de la primera foto. Se eliminan duplicados por URL.
+ */
+function buildMedia(place: Place): MediaItem[] {
+  const photos = [
+    ...new Set([
+      ...(place.gallery ?? []),
+      ...place.media.filter((item) => item.kind === "photo").map((item) => item.url),
+      ...(place.imageUrl ? [place.imageUrl] : []),
+    ]),
+  ];
+  const items: MediaItem[] = photos.map((url) => ({ kind: "photo", url }));
+  if (place.videoUrl) {
+    items.splice(Math.min(1, items.length), 0, {
+      kind: "video",
+      url: place.videoUrl,
+      poster: photos[0],
+    });
+  }
+  return items;
+}
 
 /** Ficha completa del lugar: portada, historia, mapa, vista 360° opcional y lugares afines. */
 export function PlaceSheet({
@@ -146,33 +182,50 @@ export function PlaceSheet({
     }
   };
 
-  const photos = useMemo(
-    () => place.media.filter((item) => item.kind === "photo").map((item) => item.url),
-    [place]
-  );
+  const media = useMemo(() => buildMedia(place), [place]);
+  const trackRef = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
 
-  /* Foto grande: abre con la primera foto vertical (si hay) y cambia al tocar una miniatura. */
-  const [heroUrl, setHeroUrl] = useState<string | null>(null);
-  const pickedRef = useRef(false);
+  // Cada ficha arranca en su portada.
   useEffect(() => {
-    setHeroUrl(null);
-    pickedRef.current = false;
-    let cancelled = false;
-    for (const url of photos.slice(0, 16)) {
-      const img = new Image();
-      img.onload = () => {
-        if (cancelled || pickedRef.current) return;
-        if (img.naturalHeight > img.naturalWidth) {
-          pickedRef.current = true;
-          setHeroUrl(url);
-        }
-      };
-      img.src = url;
-    }
-    return () => {
-      cancelled = true;
+    setActive(0);
+  }, [place.slug]);
+
+  // Mantén la miniatura activa a la vista dentro del mini carrusel.
+  useEffect(() => {
+    const track = trackRef.current;
+    const item = track?.children[active] as HTMLElement | undefined;
+    if (!track || !item) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    track.scrollTo({
+      left: item.offsetLeft - track.clientWidth / 2 + item.clientWidth / 2,
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }, [active]);
+
+  const activeMedia = media[active] ?? media[0];
+  const [lightbox, setLightbox] = useState(false);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.stopPropagation(); setLightbox(false); }
+      if (event.key === "ArrowRight") setActive((c) => (media.length ? (c + 1) % media.length : 0));
+      if (event.key === "ArrowLeft") setActive((c) => (media.length ? (c - 1 + media.length) % media.length : 0));
     };
-  }, [photos]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox, media.length]);
+
+  const stepMedia = useCallback(
+    (delta: number) => {
+      setActive((current) => {
+        if (media.length === 0) return 0;
+        return (current + delta + media.length) % media.length;
+      });
+    },
+    [media.length]
+  );
 
   /* Arrastrar para cerrar (solo móvil): mueve el panel con transform y cierra pasado el umbral. */
   const sheetRef = useRef<HTMLElement>(null);
@@ -207,6 +260,13 @@ export function PlaceSheet({
       <article
         ref={sheetRef}
         className="mts-sheet"
+        style={{
+          ["--place-from" as string]: profile.colors.from,
+          ["--place-to" as string]: profile.colors.to,
+          ["--place-accent" as string]: profile.colors.accent,
+          ["--place-soft" as string]: profile.colors.soft,
+          ["--place-ink" as string]: profile.colors.ink,
+        }}
         role="dialog"
         aria-modal="true"
         aria-labelledby="sheet-title"
@@ -226,8 +286,28 @@ export function PlaceSheet({
         <div className="mts-layout">
           {/* ===== Foto vertical ===== */}
           <div className="mts-visual">
-            <div className="mts-hero">
-              <PlaceImage place={place} src={heroUrl ?? undefined} ratio="hero" eager />
+            <div
+              className="mts-hero"
+              style={activeMedia?.kind === "video" ? { aspectRatio: "16 / 10" } : undefined}
+            >
+              {activeMedia?.kind === "video" ? (
+                <video
+                  key={activeMedia.url}
+                  className="mts-hero__video"
+                  src={activeMedia.url}
+                  poster={activeMedia.poster}
+                  controls
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                />
+              ) : (
+                <button type="button" className="mts-hero__open" onClick={() => setLightbox(true)} aria-label={t("sheet.mediaOpenBig")}>
+                  <PlaceImage place={place} src={activeMedia?.url ?? undefined} ratio="hero" eager />
+                </button>
+              )}
               <span className="mts-hero__shade" aria-hidden="true" />
               <div className="mts-hero__top">
                 <span className="mts-badge mts-badge--cat">
@@ -235,6 +315,9 @@ export function PlaceSheet({
                   {category ? t(category.nameKey) : place.categoryName}
                 </span>
                 <div className="mts-hero__actions">
+                  <button type="button" className="mts-icon mt-press" onClick={() => setLightbox(true)} aria-label={t("sheet.mediaOpenBig")}>
+                    <IconExpand width={18} height={18} />
+                  </button>
                   <button
                     type="button"
                     className={`mts-icon mt-press${saved ? " is-saved" : ""}`}
@@ -258,35 +341,81 @@ export function PlaceSheet({
                   </button>
                 </div>
               </div>
-              {place.panoUrl && (
-                <button type="button" className="mts-pano-btn mt-press" onClick={() => onOpenPano(place)}>
-                  <IconRotate width={18} height={18} />
-                  {t("sheet.pano")}
-                </button>
+
+              {(place.panoUrl || media.length > 1) && (
+                <div className="mts-media">
+                  {place.panoUrl && (
+                    <button type="button" className="mts-pano-btn mt-press" onClick={() => onOpenPano(place)}>
+                      <IconRotate width={18} height={18} />
+                      {t("sheet.pano")}
+                    </button>
+                  )}
+
+                  {media.length > 1 && (
+                    <div
+                      className="mts-media__carousel"
+                      role="group"
+                      aria-label={t("sheet.mediaCarousel", { name: place.name })}
+                    >
+                      <button
+                        type="button"
+                        className="mts-media__nav"
+                        onClick={() => stepMedia(-1)}
+                        aria-label={t("sheet.mediaPrev")}
+                      >
+                        <IconArrowLeft width={15} height={15} />
+                      </button>
+                      <ul className="mts-media__track" ref={trackRef}>
+                        {media.map((item, index) => (
+                          <li key={`${item.kind}-${item.url}`}>
+                            <button
+                              type="button"
+                              className={`mts-media__thumb mt-press${active === index ? " is-active" : ""}`}
+                              onClick={() => setActive(index)}
+                              aria-pressed={active === index}
+                              aria-label={
+                                item.kind === "video"
+                                  ? t("sheet.mediaVideo")
+                                  : t("sheet.mediaOpen", { n: index + 1 })
+                              }
+                            >
+                              <img
+                                src={
+                                  item.kind === "video"
+                                    ? item.poster ?? place.imageUrl ?? PLACEHOLDER_COVER
+                                    : item.url
+                                }
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                              />
+                              {item.kind === "video" && (
+                                <span className="mts-media__play" aria-hidden="true">
+                                  <IconPlay width={11} height={11} />
+                                </span>
+                              )}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        type="button"
+                        className="mts-media__nav"
+                        onClick={() => stepMedia(1)}
+                        aria-label={t("sheet.mediaNext")}
+                      >
+                        <IconArrowRight width={15} height={15} />
+                      </button>
+                      <span className="mts-media__count">
+                        {t("sheet.mediaCount", { n: active + 1, total: media.length })}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
-            {photos.length > 1 && (
-              <ul className="mts-gallery" aria-label={t("sheet.gallery")}>
-                {photos.map((url, index) => (
-                  <li key={url}>
-                    <button
-                      type="button"
-                      className={`mts-gallery__btn mt-press${(heroUrl ?? photos[0]) === url ? " is-active" : ""}`}
-                      onClick={() => {
-                        pickedRef.current = true;
-                        setHeroUrl(url);
-                      }}
-                      aria-label={`${t("sheet.gallery")} ${index + 1}`}
-                      aria-pressed={(heroUrl ?? photos[0]) === url}
-                    >
-                      <PlaceImage place={place} src={url} ratio="thumb" decorative />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {place.imageCredit && (!heroUrl || heroUrl === place.imageUrl) && (
+            {place.imageCredit && activeMedia?.kind === "photo" && activeMedia.url === place.imageUrl && (
               <p className="mts-credit">
                 {place.imageCredit}
                 {place.imageSource && (
@@ -304,13 +433,20 @@ export function PlaceSheet({
           {/* ===== Contenido ===== */}
           <div className="mts-content">
             <header className="mts-head">
-              <p className="mts-essence">
-                <IconSparkles width={14} height={14} />
-                {profile.essence}
-              </p>
-              <h2 id="sheet-title" className="mts-title">
-                {place.name}
-              </h2>
+              <div className="mts-head__row">
+                <div className="mts-head__copy">
+                  <p className="mts-essence">
+                    <IconSparkles width={14} height={14} />
+                    {profile.essence}
+                  </p>
+                  <h2 id="sheet-title" className="mts-title">
+                    {place.name}
+                  </h2>
+                </div>
+                <span className="mts-head__emblem" aria-hidden="true">
+                  <PlaceEmblem name={profile.emblem} width={56} height={56} />
+                </span>
+              </div>
               <p className="mts-lead">{place.shortDescription}</p>
               <div className="mts-chips">
                 {place.sector && (
@@ -351,13 +487,18 @@ export function PlaceSheet({
               ))}
             </section>
 
-            <section className="mts-section">
-              <h3 className="mts-h">{t("sheet.history")}</h3>
-              <div className="mts-story">
-                <p>{place.history}</p>
-                <p>{profile.history}</p>
+            <details className="mts-disclosure">
+              <summary className="mts-disclosure__sum">
+                <span className="mts-h">{t("sheet.history")}</span>
+                <span className="mts-disclosure__chev" aria-hidden="true" />
+              </summary>
+              <div className="mts-disclosure__body">
+                <div className="mts-story">
+                  <p>{place.history}</p>
+                  <p>{profile.history}</p>
+                </div>
               </div>
-            </section>
+            </details>
 
             <section className="mts-section">
               <h3 className="mts-h">{t("sheet.where")}</h3>
@@ -420,50 +561,65 @@ export function PlaceSheet({
               </div>
             </section>
 
-            <section className="mts-section">
-              <h3 className="mts-h">{t("sheet.musts", { name: place.name })}</h3>
-              <ul className="mts-highlights">
-                {profile.highlights.map((item) => (
-                  <li key={item}>
-                    <IconStar width={14} height={14} aria-hidden="true" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="mts-section">
-              <h3 className="mts-h">{t("sheet.tips")}</h3>
-              <div className="mts-tips">
-                {profile.suggestions.map((tip, index) => (
-                  <article key={tip.title} className="mts-tip glass glass--sm">
-                    <span className="mts-tip__num">{String(index + 1).padStart(2, "0")}</span>
-                    <strong>{tip.title}</strong>
-                    <p>{tip.text}</p>
-                  </article>
-                ))}
+            <details className="mts-disclosure">
+              <summary className="mts-disclosure__sum">
+                <span className="mts-h">{t("sheet.musts", { name: place.name })}</span>
+                <span className="mts-disclosure__chev" aria-hidden="true" />
+              </summary>
+              <div className="mts-disclosure__body">
+                <ul className="mts-highlights">
+                  {profile.highlights.map((item) => (
+                    <li key={item}>
+                      <IconStar width={14} height={14} aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="mts-funfact">
-                <IconSparkles width={18} height={18} aria-hidden="true" />
-                <span>
-                  <b>{t("sheet.funFact")}</b> {profile.funFact}
-                </span>
-              </p>
-            </section>
+            </details>
 
-            <section className="mts-section">
-              <h3 className="mts-h">{t("sheet.plan")}</h3>
-              <div className="mts-card glass">
-                <p className="mts-plan">{profile.plan}</p>
-                <p className="mts-mini">
-                  <b>{t("sheet.nearby")}</b>{" "}
-                  {profile.nearby.length > 0 ? profile.nearby.join(" · ") : t("sheet.nearbyNone")}
-                </p>
-                <p className="mts-mini">
-                  <b>{t("sheet.eat")}</b> {profile.food}
+            <details className="mts-disclosure">
+              <summary className="mts-disclosure__sum">
+                <span className="mts-h">{t("sheet.tips")}</span>
+                <span className="mts-disclosure__chev" aria-hidden="true" />
+              </summary>
+              <div className="mts-disclosure__body">
+                <div className="mts-tips">
+                  {profile.suggestions.map((tip, index) => (
+                    <article key={tip.title} className="mts-tip glass glass--sm">
+                      <span className="mts-tip__num">{String(index + 1).padStart(2, "0")}</span>
+                      <strong>{tip.title}</strong>
+                      <p>{tip.text}</p>
+                    </article>
+                  ))}
+                </div>
+                <p className="mts-funfact">
+                  <IconSparkles width={18} height={18} aria-hidden="true" />
+                  <span>
+                    <b>{t("sheet.funFact")}</b> {profile.funFact}
+                  </span>
                 </p>
               </div>
-            </section>
+            </details>
+
+            <details className="mts-disclosure">
+              <summary className="mts-disclosure__sum">
+                <span className="mts-h">{t("sheet.plan")}</span>
+                <span className="mts-disclosure__chev" aria-hidden="true" />
+              </summary>
+              <div className="mts-disclosure__body">
+                <div className="mts-card glass">
+                  <p className="mts-plan">{profile.plan}</p>
+                  <p className="mts-mini">
+                    <b>{t("sheet.nearby")}</b>{" "}
+                    {profile.nearby.length > 0 ? profile.nearby.join(" · ") : t("sheet.nearbyNone")}
+                  </p>
+                  <p className="mts-mini">
+                    <b>{t("sheet.eat")}</b> {profile.food}
+                  </p>
+                </div>
+              </div>
+            </details>
 
             {place.tags.length > 0 && (
               <section className="mts-section">
@@ -500,6 +656,39 @@ export function PlaceSheet({
         </div>
 
         {/* ===== Barra de acciones ===== */}
+        {lightbox && activeMedia && (
+          <div className="mts-lightbox" role="dialog" aria-modal="true" aria-label={t("sheet.mediaLabel")} onClick={() => setLightbox(false)}>
+            <div className="mts-lightbox__inner" onClick={(event) => event.stopPropagation()}>
+              <div className="mts-lightbox__bar">
+                <span className="mts-lightbox__count">{t("sheet.mediaCount", { n: active + 1, total: media.length })}</span>
+                <button type="button" className="mts-icon mt-press" onClick={() => setLightbox(false)} aria-label={t("sheet.mediaClose")}>
+                  <IconClose width={20} height={20} />
+                </button>
+              </div>
+              <div className="mts-lightbox__stage">
+                {media.length > 1 && (
+                  <button type="button" className="mts-lightbox__nav mts-lightbox__nav--prev" onClick={() => stepMedia(-1)} aria-label={t("sheet.mediaPrev")}>
+                    <IconArrowLeft width={22} height={22} />
+                  </button>
+                )}
+                <figure className="mts-lightbox__figure">
+                  {activeMedia.kind === "video" ? (
+                    <video key={activeMedia.url} className="mts-lightbox__media" src={activeMedia.url} poster={activeMedia.poster} controls autoPlay playsInline />
+                  ) : (
+                    <img className="mts-lightbox__media" src={activeMedia.url} alt={place.name} />
+                  )}
+                  <figcaption className="mts-lightbox__cap">{place.name}</figcaption>
+                </figure>
+                {media.length > 1 && (
+                  <button type="button" className="mts-lightbox__nav mts-lightbox__nav--next" onClick={() => stepMedia(1)} aria-label={t("sheet.mediaNext")}>
+                    <IconArrowRight width={22} height={22} />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         <footer className="mts-actions glass glass--flat">
           <a className="mt-btn mt-btn--primary mts-actions__main" href={googleMapsPlaceUrl(place)} target="_blank" rel="noopener noreferrer">
             {t("sheet.howTo")}

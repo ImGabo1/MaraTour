@@ -531,25 +531,61 @@ export const IconSunGolden = (p: P) => (
 );
 
 export type CategoryIconName =
+  | "compass"
   | "landmark"
   | "bank"
   | "palette"
   | "church"
   | "museum"
+  | "columns"
   | "leaf"
   | "waves"
   | "utensils"
   | "bag"
   | "cross"
+  | "heartPulse"
   | "cap"
   | "ball"
+  | "trophy"
   | "moon"
+  | "martini"
+  | "music"
   | "bus"
   | "tower"
-  | "tree";
+  | "building"
+  | "drafting"
+  | "scroll"
+  | "tree"
+  | "bed";
 
 export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) {
   switch (name) {
+    case "compass":
+      return (
+        <svg {...base} {...rest}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" />
+          <path d="M12 3v1M12 20v1M3 12h1M20 12h1" />
+        </svg>
+      );
+    case "scroll":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M8 21h10a2 2 0 0 0 2-2V7" />
+          <path d="M6 3h10a2 2 0 0 1 2 2v2H8V5a2 2 0 1 0-4 0v2h2" />
+          <path d="M4 7v12a2 2 0 0 0 2 2h2V7" />
+          <path d="M10 10h6M10 14h6" />
+        </svg>
+      );
+    case "columns":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M4 7h16" />
+          <path d="M5 7l1.5-3h11L19 7" />
+          <path d="M7 7v10M12 7v10M17 7v10" />
+          <path d="M4 17h16M3 21h18" />
+        </svg>
+      );
     case "bank":
       return (
         <svg {...base} {...rest}>
@@ -585,7 +621,22 @@ export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) 
           <path d="M9 21v-4a3 3 0 0 1 6 0v4" />
         </svg>
       );
+    case "bed":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M3 7v10" />
+          <path d="M21 17V9a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v8" />
+          <path d="M3 17h18" />
+          <path d="M7 13h14" />
+        </svg>
+      );
     case "leaf":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M20 4c-9 0-15 4-15 11a5 5 0 0 0 5 5c7 0 10-6 10-16z" />
+          <path d="M4 21c2-7 7-11 13-13" />
+        </svg>
+      );
     case "tree":
       return (
         <svg {...base} {...rest}>
@@ -625,6 +676,13 @@ export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) 
           <path d="M12 8v8M8 12h8" />
         </svg>
       );
+    case "heartPulse":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M12 20s-7-4.3-7-9.4A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 7 3.6C19 15.7 12 20 12 20z" />
+          <path d="M7 12h2l1.2-2 2 4 1.1-2H16" />
+        </svg>
+      );
     case "cap":
       return (
         <svg {...base} {...rest}>
@@ -641,11 +699,37 @@ export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) 
           <path d="M12 3v4M4 10l4 .2M6.5 19l2.7-3.5M17.5 19l-2.7-3.5M20 10l-4 .2" />
         </svg>
       );
+    case "trophy":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M7 4h10v4a5 5 0 0 1-10 0V4z" />
+          <path d="M7 7H5a2 2 0 0 0 0 4h2M17 7h2a2 2 0 0 1 0 4h-2" />
+          <path d="M10 13v3M14 13v3" />
+          <path d="M8 20h8M9 16h6" />
+        </svg>
+      );
     case "moon":
       return (
         <svg {...base} {...rest}>
           <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
           <path d="M18 4l.5 1.5L20 6l-1.5.5L18 8l-.5-1.5L16 6l1.5-.5L18 4z" />
+        </svg>
+      );
+    case "martini":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M5 3h14l-7 8-7-8z" />
+          <path d="M12 11v7" />
+          <path d="M8 21h8" />
+          <path d="M16 5l1.2.3.3 1.2.3-1.2L19 5l-1.2-.3L17.5 3.5l-.3 1.2L16 5z" />
+        </svg>
+      );
+    case "music":
+      return (
+        <svg {...base} {...rest}>
+          <path d="M9 18V6l10-2v12" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="16" cy="16" r="3" />
         </svg>
       );
     case "bus":
@@ -669,12 +753,31 @@ export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) 
           <path d="M12 2V0" />
         </svg>
       );
+    case "building":
+      return (
+        <svg {...base} {...rest}>
+          <rect x="4" y="3" width="10" height="18" rx="1.5" />
+          <path d="M14 9h4a2 2 0 0 1 2 2v10" />
+          <path d="M7 7h1M10 7h1M7 11h1M10 11h1M7 15h1M10 15h1" />
+          <path d="M9 21v-3h2v3" />
+        </svg>
+      );
+    case "drafting":
+      return (
+        <svg {...base} {...rest}>
+          <circle cx="12" cy="5" r="2" />
+          <path d="M12 7v3" />
+          <path d="M5 20l5.2-9h3.6L19 20" />
+          <path d="M8 15h8" />
+          <path d="M4 20h16" />
+        </svg>
+      );
     default:
       return (
         <svg {...base} {...rest}>
-          <path d="M3 9l9-5 9 5" />
-          <path d="M5 9v9M9.5 9v9M14.5 9v9M19 9v9" />
-          <path d="M3 21h18" />
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5 9.5V21h14V9.5" />
+          <path d="M9 21v-6h6v6" />
         </svg>
       );
   }
@@ -683,5 +786,23 @@ export function CategoryIcon({ name, ...rest }: P & { name: CategoryIconName }) 
 export const IconMoon = (p: P) => (
   <svg {...base} {...p}>
     <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+  </svg>
+);
+
+export const IconTrash = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M7 6l1 14h8l1-14" />
+    <path d="M10 10v6M14 10v6" />
+  </svg>
+);
+
+export const IconSelect = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <path d="M14 17l2 2 5-5" />
   </svg>
 );

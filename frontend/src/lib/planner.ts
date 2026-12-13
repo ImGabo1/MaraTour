@@ -15,6 +15,8 @@ export interface PlannerInput {
   pace: Pace;
   interests: CategorySlug[];
   budget: Budget;
+  /** Presupuesto por persona por día en USD (aprox). null = sin límite. */
+  budgetLimit: number | null;
   diet: Diet;
   want360: boolean;
   wantNightlife: boolean;
@@ -39,12 +41,22 @@ export interface PlanDay {
   tip: string;
 }
 
+export interface PlanEstimate {
+  /** Rango aprox por persona por día (USD). */
+  perDay: [number, number];
+  /** Rango aprox total por persona (USD). */
+  total: [number, number];
+  /** Nota corta para UI. */
+  note: string;
+}
+
 export interface PlanResult {
   days: PlanDay[];
   score: number;
   summary: string;
   tags: CategorySlug[];
   totalStops: number;
+  estimate: PlanEstimate;
 }
 
 const COMPANION_WEIGHTS: Record<Companion, Partial<Record<CategorySlug, number>>> = {
@@ -175,6 +187,52 @@ function dayTitle(stops: PlanStop[], day: number): string {
   return `Día ${day}: ${short(first)} + ${short(second)}`;
 }
 
+function placeCostRange(place: Place): [number, number] {
+  const p = primaryCategory(place);
+  const name = place.name.toLowerCase();
+  // Estimaciones referenciales por persona (USD). No son precios oficiales.
+  if (p === "gastronomia") {
+    if (name.includes("mi vaquita") || name.includes("vereda") || name.includes("butcher")) return [20, 45];
+    return [8, 20];
+  }
+  if (p === "noche") return [10, 30];
+  if (p === "compras") return [0, 15];
+  if (p === "museos") return [0, 5];
+  if (p === "deportes" || p === "naturaleza") return [0, 8];
+  if (p === "fe" || p === "plazas" || p === "historia" || p === "arquitectura" || p === "lago") return [0, 3];
+  return [0, 8];
+}
+
+function estimatePlan(days: PlanDay[], budgetLimit: number | null): PlanEstimate {
+  let min = 0;
+  let max = 0;
+  for (const day of days) {
+    for (const stop of day.stops) {
+      const [a,b] = placeCostRange(stop.place);
+      min += a; max += b;
+    }
+    for (const spot of Object.values(day.food)) {
+      min += spot.approxUsd[0];
+      max += spot.approxUsd[1];
+    }
+    // transporte básico local por día (referencial)
+    min += 2; max += 8;
+  }
+  // Ajuste suave si el usuario puso límite (mantener dentro de lo razonable)
+  if (budgetLimit !== null) {
+    const totalLimit = budgetLimit * Math.max(days.length, 1);
+    if (max > totalLimit * 1.3) max = Math.round(totalLimit * 1.2);
+    if (min > totalLimit) min = Math.round(totalLimit * 0.7);
+  }
+  const daysCount = Math.max(days.length, 1);
+  const perDay: [number, number] = [Math.max(0, Math.round(min / daysCount)), Math.max(1, Math.round(max / daysCount))];
+  const total: [number, number] = [Math.max(0, Math.round(min)), Math.max(perDay[0], Math.round(max))];
+  const note = budgetLimit === null
+    ? "Estimado referencial por persona (comidas, entradas y traslados básicos)."
+    : "Estimado referencial por persona según tu presupuesto y los lugares del plan.";
+  return { perDay, total, note };
+}
+
 function summaryFor(input: PlannerInput, totalStops: number, score: number): string {
   const companion =
     input.companion === "solo"
@@ -234,10 +292,10 @@ export function buildPlan(places: readonly Place[], input: PlannerInput): PlanRe
       title: dayTitle(stops, day),
       stops,
       food: {
-        breakfast: foodForMoment("desayuno", input.diet, input.budget, seed),
-        lunch: foodForMoment("almuerzo", input.diet, input.budget, seed),
-        dinner: foodForMoment("cena", input.diet, input.budget, seed + 2),
-        sweet: foodForMoment("dulce", input.diet, input.budget, seed + 4),
+        breakfast: foodForMoment("desayuno", input.diet, input.budget, seed, input.budgetLimit),
+        lunch: foodForMoment("almuerzo", input.diet, input.budget, seed, input.budgetLimit),
+        dinner: foodForMoment("cena", input.diet, input.budget, seed + 2, input.budgetLimit),
+        sweet: foodForMoment("dulce", input.diet, input.budget, seed + 4, input.budgetLimit),
       },
       tip: TIPS[(day - 1) % TIPS.length] ?? TIPS[0]!,
     });
@@ -249,12 +307,14 @@ export function buildPlan(places: readonly Place[], input: PlannerInput): PlanRe
     Math.min(99, Math.round(62 + (totalScore / maxScore) * 42 + input.interests.length * 2))
   );
 
+  const estimate = estimatePlan(planDays, input.budgetLimit);
   return {
     days: planDays,
     score,
     summary: summaryFor(input, totalStops, score),
     tags: [...new Set(input.interests)].slice(0, 5),
     totalStops,
+    estimate,
   };
 }
 

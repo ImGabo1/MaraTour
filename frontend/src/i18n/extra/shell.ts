@@ -8,6 +8,10 @@ const es = {
   "shell.account": "Mi cuenta",
   "shell.logout": "Cerrar sesión",
   "shell.installDevice": "Descargar MaraTour en tu dispositivo",
+  "a11y.textSize": "Tamaño de letra",
+  "a11y.textSizeHint": "Cambiar tamaño de letra ({size})",
+  "a11y.listen": "Escuchar esta página",
+  "a11y.stopListen": "Detener lectura",
 
   // Acceso
   "shell.auth.passMismatch": "Las contraseñas no coinciden.",
@@ -186,6 +190,10 @@ const en: Record<keyof typeof es, string> = {
   "shell.account": "My account",
   "shell.logout": "Log out",
   "shell.installDevice": "Download MaraTour to your device",
+  "a11y.textSize": "Text size",
+  "a11y.textSizeHint": "Change text size ({size})",
+  "a11y.listen": "Listen to this page",
+  "a11y.stopListen": "Stop reading",
 
   "shell.auth.passMismatch": "The passwords don't match.",
   "shell.auth.genericError": "We couldn't complete your sign-in. Please try again.",

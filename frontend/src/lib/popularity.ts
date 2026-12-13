@@ -80,8 +80,17 @@ export function popularityTier(score: number): 1 | 2 | 3 | 4 | 5 {
   return 1;
 }
 
-export function isPopular(score: number): boolean {
-  return score >= 80;
+const TOP_POPULAR = new Set(
+  Object.entries(BASE_SCORES)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([slug]) => slug)
+);
+
+/** Solo las 5 más populares muestran badge (criterio de rediseño). */
+export function isPopular(score: number, slug?: string): boolean {
+  if (slug) return TOP_POPULAR.has(slug);
+  return score >= 90;
 }
 
 /** Se llama al abrir una ficha: la próxima visita sube un poco su popularidad. */

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
 import { LANGUAGES } from "../i18n/messages";
 import { useInstallPrompt } from "../hooks/useInstallPrompt";
-import { useModal } from "../hooks/useModal";
 import type { Page } from "../hooks/usePageRoute";
 import { initials, type AuthSession } from "../lib/auth";
 import { LanguagePicker } from "./LanguagePicker";
 import { ThemeToggle } from "./ThemeToggle";
+import { useTextScale } from "../hooks/useTextScale";
+import { useSpeech } from "../hooks/useSpeech";
+import { useModal } from "../hooks/useModal";
 import {
   IconBook,
   IconCalendar,
@@ -20,6 +22,7 @@ import {
   IconMapPin,
   IconMenu,
   IconShare,
+  IconSparkles,
   IconUser,
 } from "./icons";
 import "./Header.css";
@@ -34,11 +37,12 @@ interface Props {
 
 const NAV: readonly {
   page: Page;
-  key: "nav.home" | "nav.explore" | "nav.planner" | "nav.dictionary" | "nav.saved";
+  key: "nav.home" | "nav.explore" | "nav.essence" | "nav.planner" | "nav.dictionary" | "nav.saved";
   icon: typeof IconHome;
 }[] = [
   { page: "inicio", key: "nav.home", icon: IconHome },
   { page: "explorar", key: "nav.explore", icon: IconCompass },
+  { page: "esencia", key: "nav.essence", icon: IconSparkles },
   { page: "plan", key: "nav.planner", icon: IconCalendar },
   { page: "diccionario", key: "nav.dictionary", icon: IconBook },
   { page: "mi-ruta", key: "nav.saved", icon: IconMapPin },
@@ -52,8 +56,12 @@ export function Header({ page, savedCount = 0, onOpenChat, session, onLogout }: 
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const [a11yOpen, setA11yOpen] = useState(false);
   const userRef = useRef<HTMLDivElement>(null);
+  const a11yRef = useRef<HTMLDivElement>(null);
   const currentLanguage = LANGUAGES.find((language) => language.code === lang);
+  const { cycle, label: textSizeLabel } = useTextScale();
+  const speech = useSpeech(lang === "es" ? "es-VE" : lang === "en" ? "en-US" : lang);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -76,6 +84,22 @@ export function Header({ page, savedCount = 0, onOpenChat, session, onLogout }: 
     };
   }, [userOpen]);
 
+  useEffect(() => {
+    if (!a11yOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (!a11yRef.current?.contains(event.target as Node)) setA11yOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setA11yOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [a11yOpen]);
+
   // Transparente arriba; al bajar, la barra se vuelve vidrio.
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -88,7 +112,7 @@ export function Header({ page, savedCount = 0, onOpenChat, session, onLogout }: 
 
   return (
     <>
-      <header className={`mt-topbar${scrolled ? " is-scrolled" : ""}`}>
+      <header className={`mt-topbar${scrolled ? " is-scrolled" : ""}${page === "inicio" ? " is-home" : ""}`}>
         <div className="mt-topbar__bar">
           {/* Capa de vidrio: aparece con un fundido al hacer scroll (solo opacity). */}
           <div className="mt-topbar__glass glass glass-strong" aria-hidden="true" />
@@ -125,7 +149,43 @@ export function Header({ page, savedCount = 0, onOpenChat, session, onLogout }: 
           </nav>
 
           <div className="mt-actions">
-            <ThemeToggle variant="switch" className="mt-actions__theme" />
+            <div className="mt-a11ymenu" ref={a11yRef}>
+              <button
+                type="button"
+                className={`mt-pill mt-pill--icon mt-press mt-focusable mt-a11ymenu__btn${a11yOpen ? " is-active" : ""}`}
+                onClick={() => setA11yOpen((v) => !v)}
+                aria-label={t("a11y.textSize")}
+                aria-expanded={a11yOpen}
+                aria-haspopup="menu"
+                title={t("a11y.textSize")}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M8 15l2-6h.5l2 6" />
+                  <path d="M8.8 13h2.9" />
+                  <path d="M15 10v5" />
+                  <path d="M13.5 11.5 15 10l1.5 1.5" />
+                </svg>
+              </button>
+              {a11yOpen && (
+                <div className="mt-a11ymenu__panel glass glass-strong mt-reveal" role="menu">
+                  <button type="button" role="menuitem" className="mt-a11ymenu__item mt-focusable" onClick={() => { cycle(); }}>
+                    <span className="mt-a11y-aa" aria-hidden="true">A<span>+</span></span>
+                    <span>{t("a11y.textSize")}: {textSizeLabel}</span>
+                  </button>
+                  {speech.supported && (
+                    <button type="button" role="menuitem" className={`mt-a11ymenu__item mt-focusable${speech.speaking ? " is-active" : ""}`} onClick={() => { speech.toggle(); }}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {speech.speaking ? (<><rect x="6" y="5" width="3" height="14" rx="1" fill="currentColor" stroke="none" /><rect x="15" y="5" width="3" height="14" rx="1" fill="currentColor" stroke="none" /></>) : (<><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none" /><path d="M15 9a4 4 0 0 1 0 6" /><path d="M18.5 5.5a8 8 0 0 1 0 13" /></>)}
+                      </svg>
+                      <span>{speech.speaking ? t("a11y.stopListen") : t("a11y.listen")}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <ThemeToggle variant="icon" className="mt-pill mt-pill--icon mt-press mt-focusable mt-actions__themeicon" />
 
             <button
               type="button"

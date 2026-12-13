@@ -29,6 +29,7 @@ const NAMES: Record<CategorySlug, string> = {
   noche: "Vida nocturna",
   transporte: "Transporte",
   arquitectura: "Arquitectura",
+  hospedaje: "Hoteles y posadas",
 };
 
 function place(

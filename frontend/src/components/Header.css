@@ -49,6 +49,11 @@
   opacity: 1;
 }
 
+/* En Inicio el hero pasa por debajo de la barra: el vidrio siempre visible mantiene la lectura. */
+.mt-topbar.is-home .mt-topbar__glass {
+  opacity: 1;
+}
+
 /* ---------- Marca ---------- */
 .mt-brand {
   display: inline-flex;
@@ -491,6 +496,18 @@
   right: 12px;
 }
 
+/* Accesibilidad: tamaño de letra y lectura en voz alta */
+.mt-a11y-aa {
+  font-size: 0.95rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em;
+}
+.mt-a11y-aa span { font-size: 0.72em; color: var(--mt-sun-700); }
+.mt-actions__a11y.is-active {
+  background: var(--mt-sun-300);
+  color: var(--mt-ink);
+  border-color: var(--mt-sun-700);
+  box-shadow: 0 0 0 4px rgba(255, 200, 61, 0.22);
+}
+
 /* ============================================================
    Escritorio
    ============================================================ */
@@ -560,4 +577,73 @@
   .mt-topbar__bar { border-radius: 999px; padding: 6px 10px 6px 16px; min-height: 64px; }
   .mt-topbar__glass { opacity: 1; border-radius: 999px; }
   .mt-brand { margin-right: 20px; }
+}
+
+/* Ajuste móvil: evita que marca y acciones se monten */
+@media (max-width: 520px) {
+  .mt-topbar__bar { gap: 6px; padding: 6px 6px 6px 10px; }
+  .mt-actions { gap: 4px; flex: none; }
+  .mt-actions .mt-pill { min-width: 40px; min-height: 40px; }
+  .mt-brand { gap: 8px; min-width: 0; }
+  .mt-brand__mark { width: 38px; height: 38px; }
+  .mt-brand__text { min-width: 0; }
+  .mt-brand__text strong { font-size: 1.05rem; }
+  .mt-brand__text small { font-size: 9px; letter-spacing: 0.08em; }
+}
+@media (max-width: 400px) {
+  .mt-brand__text small { display: none; }
+  .mt-brand__mark { width: 34px; height: 34px; }
+  .mt-brand__text strong { font-size: 1rem; }
+  .mt-actions .mt-pill { min-width: 38px; min-height: 38px; padding: 0; }
+}
+@media (max-width: 430px) {
+  .mt-actions__a11y { display: none !important; }
+}
+
+/* Menú de accesibilidad (un solo botón) */
+.mt-a11ymenu { position: relative; }
+.mt-a11ymenu__btn.is-active { background: var(--mt-chip-bg); }
+.mt-a11ymenu__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 70;
+  min-width: 220px;
+  padding: 8px;
+  border-radius: var(--mt-radius-md);
+  box-shadow: var(--mt-shadow-lift);
+  display: grid;
+  gap: 4px;
+}
+.mt-a11ymenu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--mt-tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--mt-radius-sm);
+  background: transparent;
+  color: var(--mt-text);
+  font: inherit;
+  font-size: var(--mt-fs-small);
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.mt-a11ymenu__item:hover { background: var(--mt-sky-100); }
+:root[data-theme="dark"] .mt-a11ymenu__item:hover { background: rgba(255,255,255,0.08); }
+.mt-a11ymenu__item.is-active { color: var(--mt-accent); }
+
+/* Botón día/noche más lindo */
+.mt-actions__themeicon {
+  background: linear-gradient(180deg, rgba(255,248,220,0.95), rgba(255,232,150,0.85)) !important;
+  border-color: rgba(255,200,61,0.45) !important;
+  color: #b86a00 !important;
+}
+:root[data-theme="dark"] .mt-actions__themeicon {
+  background: linear-gradient(180deg, rgba(60,90,140,0.75), rgba(30,50,90,0.85)) !important;
+  border-color: rgba(120,170,255,0.28) !important;
+  color: #ffe28a !important;
 }

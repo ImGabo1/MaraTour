@@ -17,7 +17,8 @@ export type CategorySlug =
   | "deportes"
   | "noche"
   | "transporte"
-  | "arquitectura";
+  | "arquitectura"
+  | "hospedaje";
 
 /** Familias para agrupar los temas en la exploración. */
 export type CategoryGroup = "cultura" | "sabores" | "aire" | "ciudad";
@@ -41,28 +42,65 @@ export const CATEGORY_GROUPS: readonly {
   slug: CategoryGroup;
   label: string;
   hint: string;
+  icon: CategoryIconName;
+  /** Identidad cromática de la familia, usada por las tarjetas de Explorar. */
+  from: string;
+  to: string;
+  soft: string;
 }[] = [
-  { slug: "cultura", label: "Cultura e historia", hint: "Para caminar y entender la ciudad" },
-  { slug: "sabores", label: "Sabores y vida", hint: "Para comer, comprar y salir de noche" },
-  { slug: "aire", label: "Aire libre", hint: "Para respirar, caminar y ver el lago" },
-  { slug: "ciudad", label: "La ciudad práctica", hint: "Servicios y datos para moverte" },
+  {
+    slug: "cultura",
+    label: "Cultura e historia",
+    hint: "Para caminar y entender la ciudad",
+    icon: "museum",
+    from: "#7B4FD6",
+    to: "#A06AE8",
+    soft: "#F1ECFB",
+  },
+  {
+    slug: "sabores",
+    label: "Sabores y vida",
+    hint: "Para comer, comprar y salir de noche",
+    icon: "utensils",
+    from: "#E4372E",
+    to: "#F28A5B",
+    soft: "#FDEBE8",
+  },
+  {
+    slug: "aire",
+    label: "Aire libre",
+    hint: "Para respirar, caminar y ver el lago",
+    icon: "leaf",
+    from: "#1FA67A",
+    to: "#4FC7A0",
+    soft: "#E8F7F1",
+  },
+  {
+    slug: "ciudad",
+    label: "La ciudad práctica",
+    hint: "Servicios y datos para moverte",
+    icon: "tower",
+    from: "#0B5FA5",
+    to: "#12B5CB",
+    soft: "#E7F2FA",
+  },
 ];
 
 export const CATEGORIES: readonly CategoryDef[] = [
   {
     slug: "plazas",
     nameKey: "category.plazas",
-    icon: "landmark",
-    from: "#F4A63A",
-    to: "#E4683C",
-    soft: "#FDF0DC",
+    icon: "tree",
+    from: "#4FAF72",
+    to: "#23775A",
+    soft: "#E7F4EA",
     blurb: "Puntos de encuentro, sombra y vida de barrio.",
-    group: "cultura",
+    group: "aire",
   },
   {
     slug: "historia",
     nameKey: "category.historia",
-    icon: "bank",
+    icon: "scroll",
     from: "#B07A4A",
     to: "#7A5236",
     soft: "#F5EADF",
@@ -83,18 +121,18 @@ export const CATEGORIES: readonly CategoryDef[] = [
     slug: "fe",
     nameKey: "category.fe",
     icon: "church",
-    from: "#E688A8",
-    to: "#B85C8A",
-    soft: "#FBEBF1",
+    from: "#D9A24A",
+    to: "#B86A5A",
+    soft: "#FBF1E3",
     blurb: "Templos y devociones que mueven a todo un pueblo.",
     group: "cultura",
   },
   {
     slug: "museos",
     nameKey: "category.museos",
-    icon: "museum",
+    icon: "columns",
     from: "#5A8DE0",
-    to: "#7657CE",
+    to: "#6B5CCB",
     soft: "#EAF0FB",
     blurb: "Colecciones y memoria para entender Maracaibo.",
     group: "cultura",
@@ -104,7 +142,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
     nameKey: "category.naturaleza",
     icon: "leaf",
     from: "#57A96F",
-    to: "#23775A",
+    to: "#2E8B63",
     soft: "#E7F4EA",
     blurb: "Verde, brisa y rincones para respirar.",
     group: "aire",
@@ -114,7 +152,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
     nameKey: "category.lago",
     icon: "waves",
     from: "#2FAFBE",
-    to: "#0A6572",
+    to: "#1F7FA6",
     soft: "#E0F3F5",
     blurb: "Atardeceres frente al lago más grande de Latinoamérica.",
     group: "aire",
@@ -142,9 +180,9 @@ export const CATEGORIES: readonly CategoryDef[] = [
   {
     slug: "salud",
     nameKey: "category.salud",
-    icon: "cross",
+    icon: "heartPulse",
     from: "#E05B5B",
-    to: "#AE2F4A",
+    to: "#C44B6A",
     soft: "#FBE8E8",
     blurb: "Centros de atención para viajar con tranquilidad.",
     group: "ciudad",
@@ -162,7 +200,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   {
     slug: "deportes",
     nameKey: "category.deportes",
-    icon: "ball",
+    icon: "trophy",
     from: "#3FA672",
     to: "#1B7350",
     soft: "#E6F4EC",
@@ -172,12 +210,22 @@ export const CATEGORIES: readonly CategoryDef[] = [
   {
     slug: "noche",
     nameKey: "category.noche",
-    icon: "moon",
-    from: "#565A9E",
-    to: "#242A5C",
-    soft: "#EAEAF6",
+    icon: "martini",
+    from: "#6A5ACD",
+    to: "#3E3A8F",
+    soft: "#ECEAF8",
     blurb: "Música, terrazas y la energía de Bella Vista.",
     group: "sabores",
+  },
+  {
+    slug: "hospedaje",
+    nameKey: "category.hospedaje",
+    icon: "bed",
+    from: "#7BA7D7",
+    to: "#5C8E7A",
+    soft: "#EAF2F7",
+    blurb: "Hoteles y posadas para descansar en Maracaibo.",
+    group: "ciudad",
   },
   {
     slug: "transporte",
@@ -192,7 +240,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
   {
     slug: "arquitectura",
     nameKey: "category.arquitectura",
-    icon: "tower",
+    icon: "drafting",
     from: "#B48763",
     to: "#775538",
     soft: "#F5ECE3",
@@ -303,6 +351,10 @@ export const CATEGORY_MEDIA: Record<CategorySlug, CategoryMedia> = {
   },
   arquitectura: {
     image: "/media/galeria/optimized/IMG_20261103_094027.jpg",
+    credit: "Foto: Equipo Maratour · CC BY 4.0",
+  },
+  hospedaje: {
+    image: "/media/galeria/optimized/IMG_20261103_095011.jpg",
     credit: "Foto: Equipo Maratour · CC BY 4.0",
   },
 };

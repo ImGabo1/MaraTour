@@ -1,31 +1,27 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryBySlug, type CategorySlug } from "../data/categories";
-import { DICTIONARY, phraseOfTheDay } from "../data/dictionary";
+import { DICTIONARY } from "../data/dictionary";
 import { profileFor } from "../data/placeProfiles";
-import { WELCOME_SLIDES } from "../data/welcome";
 import type { Page } from "../hooks/usePageRoute";
 import { useI18n } from "../i18n/I18nProvider";
-import { countByCategory, primaryCategory, sortPlaces } from "../lib/places";
+import { primaryCategory, sortPlaces } from "../lib/places";
 import type { Place } from "../types";
-import { HomeCarousel } from "../components/HomeCarousel";
+import { HomeChinita } from "../components/HomeChinita";
 import { PlaceImage } from "../components/PlaceImage";
+
 import "./HomePage.css";
 import { PlaceEmblem } from "../components/PlaceEmblem";
 import {
-  CategoryIcon,
   IconArrowRight,
   IconBook,
-  IconBridge,
   IconBulb,
   IconMapPin,
   IconStar,
   IconChat,
   IconCompass,
   IconHeart,
-  IconRotate,
   IconSearch,
   IconSparkles,
-  IconWallet,
 } from "../components/icons";
 
 interface Props {
@@ -40,8 +36,37 @@ interface Props {
   onOpenChat: () => void;
 }
 
-const HERO_CATEGORIES: readonly CategorySlug[] = ["cultura", "compras", "gastronomia", "naturaleza", "historia"];
-const HERO_PHOTO = "/media/sitios/puente-rafael-urdaneta/portada.jpg";
+const HERO_DESTINATIONS: readonly {
+  slug: string;
+  fallbackTitle: string;
+  src: string;
+  objectPosition: string;
+}[] = [
+  {
+    slug: "puente-rafael-urdaneta",
+    fallbackTitle: "Puente General Rafael Urdaneta",
+    src: "/media/sitios/puente-rafael-urdaneta/portada.jpg",
+    objectPosition: "50% 54%",
+  },
+  {
+    slug: "vereda-del-lago",
+    fallbackTitle: "Vereda del Lago",
+    src: "/media/sitios/vereda-del-lago/portada.jpg",
+    objectPosition: "50% 48%",
+  },
+  {
+    slug: "santa-lucia",
+    fallbackTitle: "Barrio Santa Lucía",
+    src: "/media/sitios/santa-lucia/portada.jpg",
+    objectPosition: "50% 42%",
+  },
+  {
+    slug: "paseo-del-lago",
+    fallbackTitle: "Paseo del Lago",
+    src: "/media/sitios/paseo-del-lago/portada.jpg",
+    objectPosition: "50% 52%",
+  },
+];
 
 const QUICK_ACTIONS: readonly {
   key: "explore" | "plan" | "dictionary" | "saved";
@@ -69,20 +94,83 @@ const ROUTE_IDEAS: readonly {
   },
 ];
 
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
 export function HomePage({
   places,
   loading,
   onOpenPlace,
   onNavigate,
-  onOpenCategory,
   onSearch,
   onOpenChat,
 }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [query, setQuery] = useState("");
+  const [heroSlide, setHeroSlide] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const featuredRef = useRef<HTMLElement>(null);
+  const [featProgress, setFeatProgress] = useState(0);
+  const quickRef = useRef<HTMLElement>(null);
+  const [quickVisible, setQuickVisible] = useState(false);
+  const [quickReveal, setQuickReveal] = useState(true);
+  const toolsRef = useRef<HTMLElement>(null);
+  const [toolsVisible, setToolsVisible] = useState(false);
+  const [toolsReveal, setToolsReveal] = useState(true);
+
+  useEffect(() => {
+    const el = quickRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const visible = entry.isIntersecting;
+        setQuickVisible(visible);
+        setQuickReveal(!visible);
+      });
+    }, { threshold: 0.28, rootMargin: "0px 0px -10% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = toolsRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const visible = entry.isIntersecting;
+        setToolsVisible(visible);
+        setToolsReveal(!visible);
+      });
+    }, { threshold: 0.35, rootMargin: "0px 0px -12% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = featuredRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const total = el.offsetHeight - vh * 0.82;
+      const scrolled = clamp(-rect.top + vh * 0.18, 0, Math.max(1, total));
+      const p = total > 0 ? scrolled / total : (rect.top < vh * 0.35 ? 1 : 0);
+      setFeatProgress(clamp(p, 0, 1));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { if (raf) cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+  }, []);
   const highlights = useMemo(() => sortPlaces(places, "popular").slice(0, 8), [places]);
-  const phrase = phraseOfTheDay();
-  const categoryCounts = useMemo(() => countByCategory(places), [places]);
+  useEffect(() => {
+    if (heroPaused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setHeroSlide((v) => (v + 1) % HERO_DESTINATIONS.length), 5200);
+    return () => window.clearInterval(id);
+  }, [heroPaused]);
   const placeBySlug = useMemo(() => new Map(places.map((place) => [place.slug, place])), [places]);
 
   const submitSearch = (event: React.FormEvent) => {
@@ -91,142 +179,333 @@ export function HomePage({
     onNavigate("explorar");
   };
 
+  const scrollToNextSection = () => {
+    const target = document.getElementById("mth-home-next");
+    if (!target) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  };
+
+  const activeIndexText = String(heroSlide + 1).padStart(2, "0");
+  const totalIndexText = String(HERO_DESTINATIONS.length).padStart(2, "0");
+
   return (
     <main className="mth-home mt-page-enter">
-      {/* ===== Portada ===== */}
-      <section className="mth-hero">
+      {/* ===== Hero editorial inspirado en viajes & vidrio ===== */}
+      <section
+        className="mth-hero mth-hero--editorial"
+        aria-label="Maracaibo"
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+        onFocusCapture={() => setHeroPaused(true)}
+        onBlurCapture={() => setHeroPaused(false)}
+      >
         <div className="mth-hero__art" aria-hidden="true">
-          <img className="mth-hero__photo" src={HERO_PHOTO} alt="" fetchPriority="high" decoding="async" />
-          <span className="mth-hero__shade" />
-          <svg className="mth-hero__wave" viewBox="0 0 1440 120" preserveAspectRatio="none">
-            <path d="M0 62 C180 20 360 10 560 52 S1000 110 1240 60 S1400 30 1440 44 V120 H0 Z" fill="rgba(79,195,247,0.55)" />
-            <path d="M0 84 C240 124 480 30 720 74 S1200 118 1440 62 V120 H0 Z" fill="var(--mt-bg)" />
-          </svg>
-        </div>
-
-        <p className="mth-hero__note" aria-hidden="true">
-          <span>{t("home.hero.note")}</span>
-          <svg viewBox="0 0 120 10" preserveAspectRatio="none">
-            <path d="M2 6 C30 1 70 9 118 3" stroke="#FFC83D" strokeWidth="3" strokeLinecap="round" fill="none" />
-          </svg>
-        </p>
-
-        <div className="mt-container mth-hero__inner">
-          <p className="mth-hero__kicker">{t("home.hero.kicker")}</p>
-          <h1 className="mth-hero__title">Maracaibo</h1>
-          <p className="mth-pill">{t("home.hero.pill")}</p>
-          <p className="mth-hero__lead">{t("home.hero.lead")}</p>
-
-          <form className="mth-search" onSubmit={submitSearch} role="search">
-            <IconSearch width={20} height={20} aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("home.hero.searchPlaceholder")}
-              aria-label={t("explore.search")}
-              autoComplete="off"
+          {HERO_DESTINATIONS.map((dest, index) => (
+            <img
+              key={dest.slug}
+              className={`mth-hero__photo${index === heroSlide ? " is-active" : ""}`}
+              src={dest.src}
+              alt=""
+              style={{ objectPosition: dest.objectPosition }}
+              loading={index === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 0 ? "high" : undefined}
+              decoding="async"
             />
-            <button type="submit" className="mt-btn mt-btn--primary mt-btn--sm">
-              {t("home.hero.searchButton")}
-              <IconArrowRight width={16} height={16} />
-            </button>
-          </form>
+          ))}
+          <span className="mth-hero__shade" />
         </div>
-      </section>
 
-      {/* ===== Categorías ===== */}
-      <div className="mt-container mth-cats-wrap">
-        <ul className="mth-cats" aria-label={t("home.hero.topics")}>
-          {HERO_CATEGORIES.map((slug) => {
-            const category = categoryBySlug(slug);
-            if (!category) return null;
-            return (
-              <li key={slug}>
-                <button
-                  type="button"
-                  className="mth-cat"
-                  style={{ ["--c-from" as string]: category.from, ["--c-soft" as string]: category.soft }}
-                  onClick={() => onOpenCategory(slug)}
-                >
-                  <span className="mth-cat__icon">
-                    <CategoryIcon name={category.icon} width={22} height={22} />
-                  </span>
-                  <span className="mth-cat__text">
-                    <strong>{t(category.nameKey)}</strong>
-                    <small>({categoryCounts[slug] ?? 0})</small>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      {/* ===== Postales ===== */}
-      <section className="mth-section mth-postales">
-        <div className="mt-container">
-          <HomeCarousel slides={WELCOME_SLIDES} places={places} onOpenPlace={onOpenPlace} />
-        </div>
-      </section>
-
-      {/* ===== Sitios destacados ===== */}
-      <section className="mth-section mth-featured">
-        <div className="mt-container">
-          <div className="mth-featured__head">
-            <h2 className="mth-featured__title">
-              <span className="mth-featured__star" aria-hidden="true">
-                <IconStar width={24} height={24} />
-              </span>
-              {t("home.featured.title")}
-              <small>{t("home.featured.lead")}</small>
-            </h2>
-            <button
-              type="button"
-              className="mth-link"
-              onClick={() => onNavigate("explorar")}
-              aria-label={t("home.featured.allAria", { n: places.length })}
-            >
-              {t("home.featured.all")}
-              <IconArrowRight width={15} height={15} />
-            </button>
+        <div className="mth-hero__frame">
+          <div className="mth-hero__bar">
+            <span className="mth-hero__kicker">{t("home.hero.kicker")}</span>
+            <span className="mth-hero__counter" aria-live="polite">
+              {activeIndexText} / {totalIndexText}
+            </span>
           </div>
 
-          <ul className="mth-feat-list">
-            {loading
-              ? Array.from({ length: 8 }, (_, index) => <li key={index} className="mth-feat mth-feat--skeleton mt-skeleton" />)
-              : highlights.map((place) => {
-                  const category = categoryBySlug(primaryCategory(place));
+          <div className="mth-hero__stage">
+            <div className="mth-hero__rail-left" aria-label={t("home.carousel.dots")}>
+              <div className="mth-hero__dots">
+                {HERO_DESTINATIONS.map((dest, index) => {
+                  const placeName = placeBySlug.get(dest.slug)?.name ?? dest.fallbackTitle;
+                  const active = index === heroSlide;
                   return (
-                    <li key={place.slug}>
-                      <button
-                        type="button"
-                        className="mth-feat"
-                        style={{
-                          ["--c-from" as string]: category?.from,
-                          ["--c-soft" as string]: category?.soft,
-                        }}
-                        onClick={() => onOpenPlace(place.slug)}
-                      >
-                        <PlaceImage place={place} ratio="thumb" decorative className="mth-feat__img" />
-                        <span className="mth-feat__body">
-                          <strong>
-                            <IconMapPin width={15} height={15} />
-                            {place.name}
-                          </strong>
-                          <span className="mth-feat__desc">{place.shortDescription}</span>
-                          {category ? <span className="mth-feat__pill">{t(category.nameKey)}</span> : null}
-                        </span>
-                      </button>
-                    </li>
+                    <button
+                      key={dest.slug}
+                      type="button"
+                      className={active ? "is-active" : undefined}
+                      onClick={() => setHeroSlide(index)}
+                      aria-label={t("home.carousel.goTo", { name: placeName })}
+                      aria-pressed={active}
+                    />
                   );
                 })}
-          </ul>
+              </div>
+
+              <button
+                type="button"
+                className="mth-hero__scroll"
+                onClick={scrollToNextSection}
+                aria-label={t("home.chinita.title")}
+              >
+                <span className="mth-hero__scroll-text">SCROLL</span>
+                <span className="mth-hero__scroll-mouse" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mth-hero__copy">
+              <h1 className="mth-hero__title mth-anim mth-anim--2">
+                <span className="mth-hero__title-line">Maracaibo</span>
+              </h1>
+              <p className="mth-hero__subtitle mth-anim mth-anim--3">{t("home.hero.pill")}</p>
+              <p className="mth-hero__lead mth-anim mth-anim--4">{t("home.hero.lead")}</p>
+
+              <div className="mth-hero__actions mth-anim mth-anim--5">
+                <button
+                  type="button"
+                  className="mth-hero__cta"
+                  onClick={() => onNavigate("explorar")}
+                >
+                  <span>{t("home.hero.searchButton")}</span>
+                  <IconArrowRight width={16} height={16} />
+                </button>
+
+                <form className="mth-hero__search" onSubmit={submitSearch} role="search">
+                  <IconSearch width={18} height={18} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("home.hero.searchPlaceholder")}
+                    aria-label={t("explore.search")}
+                    autoComplete="off"
+                  />
+                  {query.trim() ? (
+                    <button
+                      type="submit"
+                      className="mth-hero__search-go"
+                      aria-label={t("home.hero.searchButton")}
+                    >
+                      <IconArrowRight width={16} height={16} />
+                    </button>
+                  ) : null}
+                </form>
+              </div>
+            </div>
+
+            <aside className="mth-hero__rail-right" aria-label={t("home.tools.kicker")}>
+              <div className="mth-hero__rail-icons">
+                <button
+                  type="button"
+                  className="mth-hero__rail-btn"
+                  onClick={() => onNavigate("explorar")}
+                  aria-label={t("nav.explore")}
+                  title={t("nav.explore")}
+                >
+                  <IconCompass width={18} height={18} />
+                </button>
+                <button
+                  type="button"
+                  className="mth-hero__rail-btn"
+                  onClick={() => onNavigate("plan")}
+                  aria-label={t("nav.planner")}
+                  title={t("nav.planner")}
+                >
+                  <IconSparkles width={18} height={18} />
+                </button>
+                <button
+                  type="button"
+                  className="mth-hero__rail-btn"
+                  onClick={onOpenChat}
+                  aria-label={t("nav.chat")}
+                  title={t("nav.chat")}
+                >
+                  <IconChat width={18} height={18} />
+                </button>
+              </div>
+              <span className="mth-hero__lang-tag" aria-hidden="true">
+                {lang.toUpperCase()}
+              </span>
+            </aside>
+          </div>
+
+          <div className="mth-hero__dock-wrap mth-anim mth-anim--6">
+            <div className="mth-dock" role="region" aria-label={t("home.carousel.aria")}>
+              {HERO_DESTINATIONS.map((dest, index) => {
+                const place = placeBySlug.get(dest.slug);
+                const title = place?.name ?? dest.fallbackTitle;
+                const cat = place ? categoryBySlug(primaryCategory(place)) : undefined;
+                const catLabel = cat ? t(cat.nameKey) : "Maracaibo";
+                const active = index === heroSlide;
+                return (
+                  <div key={dest.slug} className={`mth-dock__card${active ? " is-active" : ""}`}>
+                    <button
+                      type="button"
+                      className="mth-dock__trigger"
+                      onClick={() => {
+                        if (active) {
+                          onOpenPlace(dest.slug);
+                        } else {
+                          setHeroSlide(index);
+                        }
+                      }}
+                      aria-pressed={active}
+                      aria-label={active ? t("home.carousel.seeAria", { name: title }) : t("home.carousel.goTo", { name: title })}
+                    >
+                      <img
+                        className="mth-dock__thumb"
+                        src={dest.src}
+                        alt=""
+                        loading="eager"
+                        decoding="async"
+                      />
+                      <span className="mth-dock__meta">
+                        <strong>{title}</strong>
+                        <small>{catLabel}</small>
+                      </span>
+                    </button>
+                    {active && (
+                      <button
+                        type="button"
+                        className="mth-dock__see"
+                        onClick={() => onOpenPlace(dest.slug)}
+                        aria-label={t("home.carousel.seeAria", { name: title })}
+                      >
+                        <span>{t("home.carousel.see")}</span>
+                        <IconArrowRight width={13} height={13} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== La Chinita, maracas y cuatro ===== */}
+      <div id="mth-home-next">
+        <HomeChinita />
+      </div>
+
+      {/* ===== Sitios destacados (scroll-linked) ===== */}
+      <section ref={featuredRef} className="mth-section mth-featured mth-featured--scrolly">
+        <div className="mth-featured__sticky">
+          <div className="mt-container">
+            <div className="mth-featured__head">
+              <h2 className="mth-featured__title">
+                <span className="mth-featured__star" aria-hidden="true">
+                  <IconStar width={24} height={24} />
+                </span>
+                {t("home.featured.title")}
+                <small>{t("home.featured.lead")}</small>
+              </h2>
+              <button
+                type="button"
+                className="mth-link"
+                onClick={() => onNavigate("explorar")}
+                aria-label={t("home.featured.allAria", { n: places.length })}
+              >
+                {t("home.featured.all")}
+                <IconArrowRight width={15} height={15} />
+              </button>
+            </div>
+
+            <div className="mth-feat-stage">
+              {/* Línea/espiral celeste que baja con el scroll */}
+              <svg className="mth-feat-spiral" viewBox="0 0 120 1000" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="mthSpiralGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#7DD3FC" />
+                    <stop offset="50%" stopColor="#38BDF8" />
+                    <stop offset="100%" stopColor="#0EA5E9" />
+                  </linearGradient>
+                  <filter id="mthSpiralGlow">
+                    <feGaussianBlur stdDeviation="4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                <path
+                  className="mth-feat-spiral__base"
+                  d="M60 0 C 95 60, 20 120, 60 180 C 100 240, 25 300, 60 360 C 95 420, 20 480, 60 540 C 100 600, 25 660, 60 720 C 95 780, 20 840, 60 900 C 85 945, 45 980, 60 1000"
+                />
+                <path
+                  className="mth-feat-spiral__fill"
+                  d="M60 0 C 95 60, 20 120, 60 180 C 100 240, 25 300, 60 360 C 95 420, 20 480, 60 540 C 100 600, 25 660, 60 720 C 95 780, 20 840, 60 900 C 85 945, 45 980, 60 1000"
+                  style={{ strokeDasharray: 1600, strokeDashoffset: 1600 * (1 - featProgress) }}
+                  filter="url(#mthSpiralGlow)"
+                />
+              </svg>
+
+              <ul className="mth-feat-list">
+                {loading
+                  ? Array.from({ length: 8 }, (_, index) => <li key={index} className="mth-feat mth-feat--skeleton mt-skeleton" />)
+                  : highlights.map((place, index) => {
+                      const category = categoryBySlug(primaryCategory(place));
+                      const threshold = 0.08 + (index / Math.max(1, highlights.length)) * 0.82;
+                      const flipped = featProgress >= threshold;
+                      return (
+                        <li key={place.slug}>
+                          <div
+                            className={`mth-featflip${flipped ? " is-flipped" : ""}`}
+                            style={{
+                              ["--c-from" as string]: category?.from ?? "var(--mt-sun-500)",
+                              ["--c-soft" as string]: category?.soft ?? "rgba(255,224,138,0.35)",
+                            }}
+                          >
+                            <div className="mth-featflip__inner">
+                              <button
+                                type="button"
+                                className="mth-featflip__face mth-featflip__front"
+                                onClick={() => onOpenPlace(place.slug)}
+                                aria-label={place.name}
+                              >
+                                <PlaceImage place={place} ratio="thumb" decorative className="mth-feat__img" />
+                                <span className="mth-feat__body">
+                                  <strong>
+                                    <IconMapPin width={15} height={15} />
+                                    {place.name}
+                                  </strong>
+                                  {category ? <span className="mth-feat__pill">{t(category.nameKey)}</span> : null}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className="mth-featflip__face mth-featflip__back"
+                                onClick={() => onOpenPlace(place.slug)}
+                                aria-label={`${lang === "es" ? "Abrir" : "Open"} ${place.name}`}
+                              >
+                                <span className="mth-featflip__back-top">
+                                  {category ? <span className="mth-feat__pill">{t(category.nameKey)}</span> : <span />}
+                                  <span className="mth-featflip__num">{String(index + 1).padStart(2, "0")}</span>
+                                </span>
+                                <strong className="mth-featflip__name">
+                                  <IconMapPin width={15} height={15} />
+                                  {place.name}
+                                </strong>
+                                <span className="mth-feat__desc">{place.shortDescription}</span>
+                                <span className="mth-featflip__cta">
+                                  {lang === "es" ? "Ver lugar" : "View place"}
+                                  <IconArrowRight width={15} height={15} />
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+              </ul>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* ===== Accesos rápidos ===== */}
-      <section className="mth-section mth-quick">
+      <section ref={quickRef} className={`mth-section mth-quick${quickVisible ? " is-visible" : ""}${quickReveal ? " mth-quick--reveal" : ""}`}>
         <div className="mt-container">
           <div className="mth-section__head">
             <div>
@@ -344,7 +623,7 @@ export function HomePage({
       </section>
 
       {/* ===== Herramientas ===== */}
-      <section className="mth-section">
+      <section ref={toolsRef} className={`mth-section mth-section--sky mth-section--tools${toolsVisible ? " is-visible" : ""}${toolsReveal ? " mth-tools--reveal" : ""}`}>
         <div className="mt-container">
           <div className="mth-section__head">
             <div>
@@ -358,7 +637,7 @@ export function HomePage({
           </div>
 
           <div className="mth-tools">
-            <article className="mth-tool mth-tool--planner">
+            <article className="mth-tool mth-tool--planner" style={{ ["--i" as string]: 0 }}>
               <span className="mth-tool__icon">
                 <IconSparkles width={25} height={25} />
               </span>
@@ -371,7 +650,7 @@ export function HomePage({
               </button>
             </article>
 
-            <article className="mth-tool mth-tool--dictionary">
+            <article className="mth-tool mth-tool--dictionary" style={{ ["--i" as string]: 1 }}>
               <span className="mth-tool__icon">
                 <IconBook width={25} height={25} />
               </span>
@@ -388,7 +667,7 @@ export function HomePage({
               </button>
             </article>
 
-            <article className="mth-tool mth-tool--chat">
+            <article className="mth-tool mth-tool--chat" style={{ ["--i" as string]: 2 }}>
               <span className="mth-tool__icon">
                 <IconChat width={25} height={25} />
               </span>
@@ -404,77 +683,6 @@ export function HomePage({
         </div>
       </section>
 
-      {/* ===== Frase y consejo ===== */}
-      <section className="mth-section mth-section--sky mth-day">
-        <div className="mt-container mth-day__grid">
-          <article className="mth-day__card mth-day__card--phrase">
-            <p className="mth-kicker">
-              <IconBook width={14} height={14} />
-              {t("home.day.phrase.kicker")}
-            </p>
-            <strong>“{phrase.term}”</strong>
-            <p>{phrase.meaning}</p>
-            <button type="button" className="mth-link" onClick={() => onNavigate("diccionario")}>
-              {t("home.day.phrase.cta")}
-              <IconArrowRight width={15} height={15} />
-            </button>
-          </article>
-
-          <article className="mth-day__card mth-day__card--tip">
-            <p className="mth-kicker">
-              <IconBulb width={14} height={14} />
-              {t("home.day.tip.kicker")}
-            </p>
-            <h3>{t("home.day.tip.title")}</h3>
-            <p>{t("home.day.tip.text")}</p>
-            <button type="button" className="mt-btn mt-btn--soft" onClick={() => onNavigate("plan")}>
-              <IconBulb width={16} height={16} />
-              {t("home.day.tip.cta")}
-            </button>
-          </article>
-
-          <article className="mth-day__card mth-day__card--budget">
-            <p className="mth-kicker">
-              <IconWallet width={14} height={14} />
-              {t("home.day.budget.kicker")}
-            </p>
-            <h3>{t("home.day.budget.title")}</h3>
-            <p>{t("home.day.budget.text")}</p>
-            <button type="button" className="mth-link" onClick={() => onNavigate("explorar")}>
-              {t("home.day.budget.cta")}
-              <IconArrowRight width={15} height={15} />
-            </button>
-          </article>
-        </div>
-      </section>
-
-      {/* ===== Cierre ===== */}
-      <section className="mth-final">
-        <div className="mt-container mth-final__inner">
-          <span className="mth-final__icon" aria-hidden="true">
-            <IconBridge width={30} height={30} />
-          </span>
-          <div>
-            <p className="mth-kicker">{t("home.final.kicker")}</p>
-            <h2>{t("home.final.title")}</h2>
-            <p>{t("home.final.text")}</p>
-          </div>
-          <div className="mth-final__actions">
-            <button
-              type="button"
-              className="mt-btn mt-btn--primary"
-              onClick={() => onNavigate("explorar")}
-            >
-              {t("home.final.start")}
-              <IconArrowRight width={17} height={17} />
-            </button>
-            <button type="button" className="mt-btn mt-btn--soft" onClick={onOpenChat}>
-              <IconRotate width={16} height={16} />
-              {t("home.final.ask")}
-            </button>
-          </div>
-        </div>
-      </section>
     </main>
   );
 }

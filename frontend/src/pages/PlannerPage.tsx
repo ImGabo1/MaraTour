@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { CATEGORIES, categoryBySlug, type CategorySlug } from "../data/categories";
-import type { Diet } from "../data/food";
+import { formatUsdRange, type Diet } from "../data/food";
 import { useI18n } from "../i18n/I18nProvider";
 import type { MessageKey } from "../i18n/messages";
 import {
@@ -48,7 +48,7 @@ const FOOD_KEYS = ["breakfast", "lunch", "dinner", "sweet"] as const;
 
 /** Sistema experto: convierte gustos, días y compañía en un plan completo con comidas. */
 export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, onNavigate }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const isGuest = !session || session.kind === "guest";
   const [step, setStep] = useState<0 | 1>(0);
   const [days, setDays] = useState(2);
@@ -56,6 +56,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
   const [pace, setPace] = useState<Pace>("equilibrado");
   const [interests, setInterests] = useState<CategorySlug[]>(["historia", "gastronomia", "lago"]);
   const [budget, setBudget] = useState<Budget>("$$");
+  const [budgetLimit, setBudgetLimit] = useState<number | null>(100);
   const [diet, setDiet] = useState<Diet>("todos");
   const [want360, setWant360] = useState(true);
   const [wantNightlife, setWantNightlife] = useState(false);
@@ -77,6 +78,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
       pace,
       interests: interests.length > 0 ? interests : ["cultura"],
       budget,
+      budgetLimit,
       diet,
       want360,
       wantNightlife,
@@ -111,6 +113,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
 
       <div className="mt-container mtn-planner__layout">
         {!plan ? (
+          <div className="mtn-planner__grid">
           <div className="mtn-wizard">
             {isGuest && (
               <div className="mtn-banner">
@@ -266,15 +269,37 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                         key={option}
                         type="button"
                         className={`mtn-option mtn-option--compact${budget === option ? " is-active" : ""}`}
-                        onClick={() => setBudget(option)}
+                        onClick={() => {
+                          setBudget(option);
+                          if (option === "$") setBudgetLimit(20);
+                          else if (option === "$$") setBudgetLimit(100);
+                          else setBudgetLimit(null);
+                        }}
                       >
                         <strong>
-                          {option} · {t(`plan.budget.${option}` as MessageKey)}
+                          {option === "$" ? (lang === "es" ? "Económico" : "Budget") : option === "$$" ? (lang === "es" ? "Cómodo" : "Comfort") : (lang === "es" ? "Sin límite" : "No limit")}
                         </strong>
                         <small>{t(`plan.budget.${option}.hint` as MessageKey)}</small>
                       </button>
                     ))}
                   </div>
+                  {budget !== "$$$" && (
+                    <div className="mtn-budget-limit">
+                      <p className="mtn-budget-limit__label">{lang === "es" ? "Presupuesto aprox. por persona / día" : "Approx. budget per person / day"}</p>
+                      <div className="mtn-budget-limit__options">
+                        {(budget === "$" ? [5,10,15,20,30,40,50] : [50,75,100,150,200,300]).map((amount) => (
+                          <button
+                            key={amount}
+                            type="button"
+                            className={`mtn-budget-pill${budgetLimit === amount ? " is-active" : ""}`}
+                            onClick={() => setBudgetLimit(amount)}
+                          >
+                            ${amount}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mtn-field">
@@ -339,6 +364,69 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
               </section>
             )}
           </div>
+
+          <aside className="mtn-preview" aria-label={lang === "es" ? "Resumen de tu viaje" : "Trip summary"}>
+            <div className="mtn-preview__card">
+              <p className="mtn-kicker"><IconSparkles width={14} height={14} /> {lang === "es" ? "Tu viaje a la medida" : "Your custom trip"}</p>
+              <h3 className="mtn-preview__title">{lang === "es" ? "Así va tu plan" : "Your plan so far"}</h3>
+              <div className="mtn-preview__stats">
+                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">📅</span><div><b>{days}</b><small>{days === 1 ? (lang==="es"?"día":"day") : (lang==="es"?"días":"days")}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">{COMPANIONS.find(c=>c.value===companion)?.emoji}</span><div><b>{t(`plan.with.${companion}` as MessageKey)}</b><small>{lang==="es"?"compañía":"companions"}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">⚡</span><div><b>{t(`plan.pace.${pace}` as MessageKey)}</b><small>{lang==="es"?"ritmo":"pace"}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">💰</span><div><b>{budgetLimit ? `$${budgetLimit}` : (lang === "es" ? "Libre" : "Free")}</b><small>{lang === "es" ? "por persona / día" : "per person / day"}</small></div></div>
+              </div>
+
+              <div className="mtn-preview__block">
+                <p className="mtn-preview__label">{lang === "es" ? "Tus intereses" : "Your interests"}</p>
+                <div className="mtn-preview__chips">
+                  {(interests.length ? interests : ["cultura"]).map((slug) => {
+                    const cat = categoryBySlug(slug);
+                    if (!cat) return null;
+                    return <span key={slug} className="mtn-preview__chip" style={{ ["--from" as string]: cat.from, ["--soft" as string]: cat.soft }}><CategoryIcon name={cat.icon} width={13} height={13} />{t(cat.nameKey)}</span>;
+                  })}
+                </div>
+              </div>
+
+              <div className="mtn-preview__block">
+                <p className="mtn-preview__label">{lang === "es" ? "Extras" : "Extras"}</p>
+                <ul className="mtn-preview__list">
+                  <li>{want360 ? "✅" : "➖"} {t("plan.want360")}</li>
+                  <li>{wantNightlife ? "✅" : "➖"} {t("plan.nightlife")}</li>
+                  <li>🍽️ {t(`plan.diet.${diet}` as MessageKey)}</li>
+                </ul>
+              </div>
+
+              <div className="mtn-preview__mini">
+                <div className="mtn-preview__mini-art" aria-hidden="true">
+                  <svg className="mtn-preview__scene" viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg" role="presentation">
+                    <defs>
+                      <linearGradient id="psky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#BEEBFF"/><stop offset="100%" stopColor="#FFF1C9"/></linearGradient>
+                      <linearGradient id="psea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7DD3F7"/><stop offset="100%" stopColor="#3BA7D8"/></linearGradient>
+                      <linearGradient id="psand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F7E2A6"/><stop offset="100%" stopColor="#EBCB7A"/></linearGradient>
+                    </defs>
+                    <rect width="320" height="120" rx="18" fill="url(#psky)"/>
+                    <circle cx="252" cy="38" r="22" fill="#FFD86A"/>
+                    <circle cx="252" cy="38" r="28" fill="#FFD86A" opacity=".18"/>
+                    <path d="M0 78 C40 68, 70 88, 110 76 C150 64, 180 86, 220 74 C260 62, 290 80, 320 72 L320 120 L0 120 Z" fill="url(#psea)" opacity=".9"/>
+                    <path d="M0 92 C45 86, 80 98, 130 90 C180 82, 220 98, 270 90 C295 86, 310 90, 320 88 L320 120 L0 120 Z" fill="url(#psea)" opacity=".55"/>
+                    <path d="M0 98 C50 96, 90 106, 140 100 C190 94, 240 108, 320 98 L320 120 L0 120 Z" fill="url(#psand)"/>
+                    <g fill="#fff" opacity=".75">
+                      <ellipse cx="58" cy="30" rx="22" ry="8"/><ellipse cx="74" cy="26" rx="14" ry="7"/><ellipse cx="42" cy="28" rx="12" ry="6"/>
+                    </g>
+                    <g stroke="#8A5A2B" strokeWidth="3" strokeLinecap="round"><line x1="56" y1="58" x2="56" y2="98"/><line x1="82" y1="60" x2="82" y2="98"/><line x1="36" y1="72" x2="102" y2="68"/></g>
+                    <path d="M28 72 C40 58, 62 56, 70 68 C82 56, 104 60, 112 74 C98 76, 84 74, 70 76 C56 74, 42 76, 28 72 Z" fill="#D95F6A"/>
+                    <path d="M28 72 C40 78, 56 80, 70 78 C84 80, 100 78, 112 74" fill="none" stroke="#F2A7B0" strokeWidth="2"/>
+                    <g transform="translate(250 52)"><path d="M20 46c-2-10-2-20 2-32" stroke="#9A6A3A" strokeWidth="4" strokeLinecap="round"/><path d="M22 14c-10-8-18-8-28-4 8 4 14 10 18 18" fill="#4FAE6A"/><path d="M22 14c10-8 18-8 28-4-8 4-14 10-18 18" fill="#6CC985"/><path d="M22 14c-2-10 0-18 6-26 2 10 0 18-6 26" fill="#5FBE7A"/><path d="M22 14c-12 0-20 4-28 12 10 0 18-2 28-12" fill="#3F9D5D"/><path d="M22 14c12 0 20 4 28 12-10 0-18-2-28-12" fill="#58B874"/></g>
+                    <path d="M126 52h58l-5 10H131l-5-10Z" fill="#FFFFFF" stroke="#D8DDE5" strokeWidth="1.5"/>
+                    <path d="M131 52l5-10h48l5 10" fill="#FFF7E6" stroke="#E8DCC5" strokeWidth="1.5"/>
+                    <path d="M150 30v12M160 30v12" stroke="#8A5A2B" strokeWidth="2" strokeLinecap="round"/>
+                  </svg>
+                </div>
+                <p>{lang === "es" ? "Arma tu ruta y descubre Maracaibo a tu ritmo." : "Build your route and discover Maracaibo your way."}</p>
+              </div>
+            </div>
+          </aside>
+          </div>
         ) : (
           <PlanResultView
             plan={plan}
@@ -372,7 +460,7 @@ function PlanResultView({
   onReset: () => void;
   onNavigate: (page: Page) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <section id="plan-resultado" className="mtn-result">
       {isGuest && (
@@ -404,6 +492,16 @@ function PlanResultView({
           <p className="mtn-kicker">{t("plan.ready")}</p>
           <h2>{plan.days.length === 1 ? t("plan.oneday") : t("plan.ndays", { n: plan.days.length })}</h2>
           <p>{plan.summary}</p>
+          <div className="mtn-result__estimate" aria-label={lang === "es" ? "Presupuesto estimado" : "Estimated budget"}>
+            <div className="mtn-result__estimate-main">
+              <IconWallet width={18} height={18} />
+              <div>
+                <strong>{lang === "es" ? "Presupuesto estimado" : "Estimated budget"}: ${plan.estimate.total[0]}–${plan.estimate.total[1]} USD</strong>
+                <small>{lang === "es" ? "por persona · aprox." : "per person · approx."} ({`$${plan.estimate.perDay[0]}–$${plan.estimate.perDay[1]}/${lang === "es" ? "día" : "day"}`})</small>
+              </div>
+            </div>
+            <p className="mtn-result__estimate-note">{plan.estimate.note} {lang === "es" ? "Los precios pueden variar." : "Prices may vary."}</p>
+          </div>
           <div className="mtn-result__tags">
             {plan.tags.map((tag) => {
               const category = categoryBySlug(tag);
@@ -500,7 +598,7 @@ function PlanResultView({
                     <span>{(FOOD_KEYS as readonly string[]).includes(key) ? t(`plan.food.${key}` as MessageKey) : key}</span>
                     <strong>{spot.dish}</strong>
                     <small>{spot.where}</small>
-                    <b>{spot.price}</b>
+                    <b className="mtn-food__price">{formatUsdRange(spot.approxUsd)} <small>aprox.</small></b>
                   </div>
                 ))}
               </div>

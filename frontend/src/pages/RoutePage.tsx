@@ -20,8 +20,10 @@ import {
   IconMapPin,
   IconRotate,
   IconRoute,
+  IconSelect,
   IconShare,
   IconSparkles,
+  IconTrash,
 } from "../components/icons";
 
 interface Props {
@@ -35,10 +37,14 @@ interface Props {
 }
 
 /** Mi ruta: los lugares guardados, reordenables, optimizados y listos para Google Maps. */
-export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReorder, onNavigate }: Props) {
-  const { t } = useI18n();
+export function RoutePage({ places, saved, session, onOpenPlace, onReorder, onNavigate }: Props) {
+  const { t, lang } = useI18n();
   const isGuest = !session || session.kind === "guest";
   const [copied, setCopied] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState<"all" | "selected" | null>(null);
+
   const bySlug = useMemo(() => new Map(places.map((place) => [place.slug, place])), [places]);
   const ordered = useMemo(
     () => saved.map((slug) => bySlug.get(slug)).filter((place): place is Place => Boolean(place)),
@@ -69,8 +75,6 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
   };
 
   const share = async () => {
-    // Compartimos el recorrido real en Google Maps: el orden de Mi ruta vive en este
-    // dispositivo, así que un enlace a #/mi-ruta no llevaría las paradas al destinatario.
     const url = googleMapsRouteUrl(ordered);
     const text = t("plan.route.sharetext", { list: ordered.map((place) => place.name).join(" → ") });
     try {
@@ -85,6 +89,33 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
       /* el usuario canceló o el navegador no permite compartir */
     }
   };
+
+  const toggleSelect = (slug: string) => {
+    setSelected((prev) => prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]);
+  };
+
+  const clearAll = () => {
+    onReorder([]);
+    setSelected([]);
+    setSelectMode(false);
+    setConfirm(null);
+  };
+
+  const deleteSelected = () => {
+    const remaining = ordered.map((p) => p.slug).filter((slug) => !selected.includes(slug));
+    onReorder(remaining);
+    setSelected([]);
+    setSelectMode(false);
+    setConfirm(null);
+  };
+
+  const confirmMessage = confirm === "all"
+    ? (lang === "es"
+      ? "¿Seguro que quieres borrar toda tu ruta? Se eliminarán todos los lugares guardados y no volverán a aparecer en Mi ruta."
+      : "Are you sure you want to delete your whole route? All saved places will be removed and will no longer appear in My route.")
+    : (lang === "es"
+      ? `¿Seguro que quieres borrar ${selected.length === 1 ? "este lugar" : "estos lugares"} de tu ruta? No volverán a aparecer en Mi ruta después de eliminarlos.`
+      : `Are you sure you want to delete ${selected.length === 1 ? "this place" : "these places"} from your route? They will no longer appear in My route after deletion.`);
 
   return (
     <main className="mtu mt-page-enter">
@@ -190,19 +221,87 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
                   <IconShare width={16} height={16} />
                   {copied ? t("plan.route.copied") : t("plan.route.share")}
                 </button>
+
+                <button
+                  type="button"
+                  className={`mtu__tool-icon${selectMode ? " is-active" : ""}`}
+                  onClick={() => { setSelectMode((v) => !v); setSelected([]); setConfirm(null); }}
+                  aria-pressed={selectMode}
+                  title={lang === "es" ? "Seleccionar lugares" : "Select places"}
+                  aria-label={lang === "es" ? "Seleccionar lugares para borrar" : "Select places to delete"}
+                >
+                  <IconSelect width={18} height={18} />
+                </button>
+                <button
+                  type="button"
+                  className="mtu__tool-icon mtu__tool-icon--danger"
+                  onClick={() => setConfirm("all")}
+                  title={lang === "es" ? "Borrar rutas" : "Delete route"}
+                  aria-label={lang === "es" ? "Borrar toda la ruta" : "Delete whole route"}
+                >
+                  <IconTrash width={18} height={18} />
+                </button>
               </div>
+
+              {selectMode && (
+                <div className="mtu__selectbar" role="status">
+                  <p>{lang === "es" ? `Selecciona los lugares que quieras borrar (${selected.length})` : `Select the places you want to delete (${selected.length})`}</p>
+                  <div className="mtu__selectbar-actions">
+                    <button type="button" className="mt-btn mt-btn--soft" onClick={() => { setSelectMode(false); setSelected([]); }}>
+                      {lang === "es" ? "Cancelar" : "Cancel"}
+                    </button>
+                    <button type="button" className="mtu__danger-btn" disabled={selected.length === 0} onClick={() => setConfirm("selected")}>
+                      <IconTrash width={16} height={16} />
+                      {lang === "es" ? "Eliminar seleccionados" : "Delete selected"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {confirm && (
+                <div className="mtu__confirm" role="alertdialog" aria-live="polite">
+                  <div className="mtu__confirm-icon"><IconTrash width={22} height={22} /></div>
+                  <div className="mtu__confirm-body">
+                    <strong>{lang === "es" ? "Confirmar eliminación" : "Confirm deletion"}</strong>
+                    <p>{confirmMessage}</p>
+                  </div>
+                  <div className="mtu__confirm-actions">
+                    <button type="button" className="mt-btn mt-btn--soft" onClick={() => setConfirm(null)}>
+                      {lang === "es" ? "Cancelar" : "Cancel"}
+                    </button>
+                    <button type="button" className="mtu__danger-btn" onClick={confirm === "all" ? clearAll : deleteSelected}>
+                      <IconTrash width={16} height={16} />
+                      {lang === "es" ? "Sí, borrar" : "Yes, delete"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="mtu__list" aria-label={t("plan.route.listaria")}>
               {ordered.map((place, index) => {
                 const category = categoryBySlug(place.category);
+                const isSelected = selected.includes(place.slug);
                 return (
-                  <article key={place.slug} className="mtu-stop">
-                    <span className="mtu-stop__number">{index + 1}</span>
+                  <article key={place.slug} className={`mtu-stop${isSelected ? " is-selected" : ""}`}>
+                    {selectMode ? (
+                      <button
+                        type="button"
+                        className={`mtu-stop__select${isSelected ? " is-selected" : ""}`}
+                        onClick={() => toggleSelect(place.slug)}
+                        aria-pressed={isSelected}
+                        aria-label={lang === "es" ? `Seleccionar ${place.name}` : `Select ${place.name}`}
+                        title={lang === "es" ? "Seleccionar" : "Select"}
+                      >
+                        {isSelected ? "✓" : index + 1}
+                      </button>
+                    ) : (
+                      <span className="mtu-stop__number">{index + 1}</span>
+                    )}
                     <button
                       type="button"
                       className="mtu-stop__open"
-                      onClick={() => onOpenPlace(place.slug)}
+                      onClick={() => (selectMode ? toggleSelect(place.slug) : onOpenPlace(place.slug))}
                     >
                       <span className="mtu-stop__media">
                         <PlaceImage place={place} ratio="thumb" decorative />
@@ -235,14 +334,14 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
                           {t("plan.route.visit", { n: estimateVisitMinutes(place) })}
                         </span>
                       </span>
-                      <IconArrowRight width={18} height={18} />
+                      {!selectMode && <IconArrowRight width={18} height={18} />}
                     </button>
 
                     <div className="mtu-stop__actions">
                       <button
                         type="button"
                         onClick={() => move(index, -1)}
-                        disabled={index === 0}
+                        disabled={index === 0 || selectMode}
                         aria-label={t("plan.route.up", { name: place.name })}
                       >
                         <IconArrowUp width={16} height={16} />
@@ -250,7 +349,7 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
                       <button
                         type="button"
                         onClick={() => move(index, 1)}
-                        disabled={index === ordered.length - 1}
+                        disabled={index === ordered.length - 1 || selectMode}
                         aria-label={t("plan.route.down", { name: place.name })}
                       >
                         <IconArrowDown width={16} height={16} />
@@ -258,10 +357,11 @@ export function RoutePage({ places, saved, session, onOpenPlace, onRemove, onReo
                       <button
                         type="button"
                         className="mtu-stop__remove"
-                        onClick={() => onRemove(place.slug)}
+                        onClick={() => { setSelected([place.slug]); setConfirm("selected"); }}
                         aria-label={t("plan.route.remove", { name: place.name })}
+                        title={lang === "es" ? "Quitar de la ruta" : "Remove from route"}
                       >
-                        <IconHeart width={16} height={16} />
+                        <IconTrash width={16} height={16} />
                       </button>
                     </div>
                   </article>

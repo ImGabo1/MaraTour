@@ -1394,6 +1394,7 @@ const CATEGORY_EMBLEM: Record<CategorySlug, PlaceEmblemName> = {
   noche: "moon",
   transporte: "bus",
   arquitectura: "tower",
+  hospedaje: "key",
 };
 
 function fallbackProfile(place: Place): PlaceProfile {

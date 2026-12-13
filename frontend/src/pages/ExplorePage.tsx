@@ -1,21 +1,18 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { CATEGORIES, CATEGORY_GROUPS } from "../data/categories";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { CATEGORIES } from "../data/categories";
 import { useI18n } from "../i18n/I18nProvider";
 import { PlaceCard, PlaceCardSkeleton, PlaceGrid } from "../components/PlaceCard";
 import {
   CategoryIcon,
-  IconArrowRight,
-  IconCheck,
   IconClose,
   IconGrid,
   IconMap,
   IconSearch,
-  IconSort,
-  IconSparkles,
 } from "../components/icons";
 import {
   countByCategory,
   filterPlaces,
+  primaryCategory,
   sortPlaces,
   type CategoryFilter,
   type SortMode,
@@ -23,12 +20,9 @@ import {
 import type { Place } from "../types";
 import "./ExplorePage.css";
 
-// Leaflet y el visor solo se descargan cuando el visitante abre el mapa.
 const MapView = lazy(() =>
   import("../components/MapView").then((module) => ({ default: module.MapView }))
 );
-
-const PAGE_SIZE = 12;
 
 interface Props {
   places: readonly Place[];
@@ -40,6 +34,8 @@ interface Props {
   onOpenPlace: (slug: string) => void;
   onToggleSave: (slug: string) => void;
 }
+
+const ALL_LIMIT = 12;
 
 export function ExplorePage({
   places,
@@ -53,52 +49,115 @@ export function ExplorePage({
 }: Props) {
   const { t, lang } = useI18n();
   const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<CategoryFilter>(initialCategory);
+    const [activeCat, setActiveCat] = useState<CategoryFilter>(initialCategory || null);
   const [sort, setSort] = useState<SortMode>("popular");
   const [view, setView] = useState<"grid" | "map">(initialView);
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const [mapFocus, setMapFocus] = useState<string | null>(null);
   const [sector, setSector] = useState<"todos" | "publico" | "privado">("todos");
-  const deferredQuery = useDeferredValue(query);
-  const counts = useMemo(() => countByCategory(places), [places]);
+  const [visibleCount, setVisibleCount] = useState(ALL_LIMIT);
+  const deferredQuery = useDeferredValue(query.trim());
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const savedSet = useMemo(() => new Set(saved), [saved]);
-
-  const hasSector = useMemo(() => places.some((place) => place.sector), [places]);
-  const visible = useMemo(() => {
-    const found = filterPlaces(places, category, deferredQuery);
-    const bySector = sector === "todos" ? found : found.filter((place) => place.sector === sector);
-    return sortPlaces(bySector, sort, lang);
-  }, [places, category, deferredQuery, sort, lang, sector]);
-
-  const mapList = useMemo(() => visible.slice(0, 24), [visible]);
-  const overview = category === null && deferredQuery.trim() === "";
-  const cards = visible.slice(0, limit);
-  const activeCategory = category ? CATEGORIES.find((item) => item.slug === category) : null;
+  const [cols, setCols] = useState(() => {
+    if (typeof window === "undefined") return 4;
+    const w = window.innerWidth;
+    if (w < 640) return 1;
+    if (w < 980) return 2;
+    if (w < 1280) return 3;
+    return 4;
+  });
 
   useEffect(() => {
-    setLimit(PAGE_SIZE);
-    setMapFocus(null);
-  }, [category, deferredQuery, sort, sector]);
+    const calc = () => {
+      const w = window.innerWidth;
+      setCols(w < 640 ? 1 : w < 980 ? 2 : w < 1280 ? 3 : 4);
+    };
+    calc();
+    window.addEventListener("resize", calc);
+    return () => window.removeEventListener("resize", calc);
+  }, []);
 
-  const selectCategory = (next: CategoryFilter) => {
-    setCategory(next);
+  useEffect(() => { setQuery(initialQuery); }, [initialQuery]);
+    useEffect(() => { setActiveCat(initialCategory || null); }, [initialCategory]);
+  useEffect(() => { setView(initialView); }, [initialView]);
+
+  const counts = useMemo(() => countByCategory(places), [places]);
+  const hasSector = useMemo(() => places.some((p) => p.sector === "publico" || p.sector === "privado"), [places]);
+
+  const baseForSector = useMemo(() => {
+    const base = filterPlaces(places, activeCat || null, deferredQuery);
+    return base;
+  }, [places, deferredQuery, activeCat]);
+
+  const sectorCounts = useMemo(() => ({
+    todos: baseForSector.length,
+    publico: baseForSector.filter((p) => p.sector === "publico").length,
+    privado: baseForSector.filter((p) => p.sector === "privado").length,
+  }), [baseForSector]);
+
+  const visibleAll = useMemo(() => {
+    const bySector = sector === "todos" ? baseForSector : baseForSector.filter((p) => p.sector === sector);
+    return sortPlaces(bySector, sort, lang);
+  }, [baseForSector, sector, sort, lang]);
+
+  const visible = useMemo(() => {
+    if (activeCat || deferredQuery || sector !== "todos") return visibleAll;
+    return visibleAll.slice(0, visibleCount);
+  }, [visibleAll, activeCat, deferredQuery, sector, visibleCount]);
+
+  useEffect(() => {
+    if (sector !== "todos" && sectorCounts[sector] === 0 && sectorCounts.todos > 0) setSector("todos");
+  }, [sector, sectorCounts]);
+
+  useEffect(() => { setMapFocus(null); }, [activeCat, deferredQuery, sort, sector]);
+  useEffect(() => { setVisibleCount(ALL_LIMIT); }, [activeCat, deferredQuery, sector, sort]);
+
+  // Auto-center active medallion on mobile
+  useEffect(() => {
+    const key = activeCat ?? "all";
+    const el = btnRefs.current[key];
+    const bar = barRef.current;
+    if (!el || !bar) return;
+    const left = el.offsetLeft - (bar.clientWidth / 2) + (el.clientWidth / 2);
+    bar.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+  }, [activeCat]);
+
+  const clearAll = () => {
+    setActiveCat(null);
+    setQuery("");
+    setSector("todos");
     setView("grid");
   };
 
+  const selectCat = (slug: CategoryFilter) => {
+    setActiveCat((cur) => (cur === slug ? null : slug));
+    setView("grid");
+  };
+
+  const scrollBar = (dir: -1 | 1) => {
+    const bar = barRef.current;
+    if (!bar) return;
+    bar.scrollBy({ left: dir * Math.max(260, bar.clientWidth * 0.6), behavior: "smooth" });
+  };
+
+  const totalCount = places.length;
+  const mapList = useMemo(() => visible.slice(0, 24), [visible]);
+  const activeDef = activeCat ? CATEGORIES.find((c) => c.slug === activeCat) : null;
+  const isHotelEmpty = activeCat === "hospedaje" && (counts["hospedaje"] ?? 0) === 0 && !loading;
+
+  const pageStyle = activeDef
+    ? ({ ["--cat-from" as string]: activeDef.from, ["--cat-to" as string]: activeDef.to, ["--cat-soft" as string]: activeDef.soft, ["--cat-accent" as string]: activeDef.from } as React.CSSProperties)
+    : undefined;
+
   return (
-    <main className={`mte-page mt-page-enter${view === "map" ? " mte-page--map" : ""}`}>
+    <main className={`mte-page mt-page-enter${view === "map" ? " mte-page--map" : ""}`} style={pageStyle}>
       <section className="mte-hero">
         <div className="mt-container">
-          <p className="mte-kicker">
-            <IconSparkles width={15} height={15} />
-            {t("explore.heroKicker")}
-          </p>
+          <p className="mte-kicker">{t("explore.heroKicker")}</p>
           <h1 className="mte-hero__title">
-            {t("explore.heroTitleA")} <span>{t("explore.heroTitleB")}</span>
+            {t("explore.heroTitleA")} <span className="mte-hero__title-accent">{t("explore.heroTitleB")}</span>
           </h1>
-          <p className="mte-hero__lead">
-            {t("explore.heroLead")}
-          </p>
         </div>
       </section>
 
@@ -122,211 +181,164 @@ export function ExplorePage({
           </div>
 
           <div className="mte-segment" role="group" aria-label={t("explore.viewLabel")}>
-            <button
-              type="button"
-              className={view === "grid" ? "is-active" : undefined}
-              onClick={() => setView("grid")}
-            >
+            <button type="button" className={view === "grid" ? "is-active" : undefined} onClick={() => setView("grid")}>
               <IconGrid width={16} height={16} />
               {t("explore.viewGrid")}
             </button>
-            <button
-              type="button"
-              className={view === "map" ? "is-active" : undefined}
-              onClick={() => setView("map")}
-            >
+            <button type="button" className={view === "map" ? "is-active" : undefined} onClick={() => setView("map")}>
               <IconMap width={16} height={16} />
               {t("nav.map")}
             </button>
           </div>
+
+          {hasSector && (sectorCounts.publico > 0 || sectorCounts.privado > 0) && (
+            <div className="mte-segment mte-segment--sector" role="group" aria-label={t("explore.sectorLabel")}>
+              {(["todos", "publico", "privado"] as const).filter((opt) => opt === "todos" || sectorCounts[opt] > 0).map((opt) => {
+                const label = opt === "todos" ? t("explore.sectorAll") : opt === "publico" ? t("explore.sectorPublic") : t("explore.sectorPrivate");
+                return (
+                  <button key={opt} type="button" className={sector === opt ? "is-active" : undefined} onClick={() => setSector(opt)}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <div className="mte-filters">
-          <div className="mte-filters__row">
-            <span className="mte-filters__label">{t("explore.filterLabel")}</span>
-            <button
-              type="button"
-              aria-pressed={category === null}
-              className={`mte-chip${category === null ? " is-active" : ""}`}
-              onClick={() => selectCategory(null)}
-            >
-              <IconSparkles width={15} height={15} />
-              {t("explore.all")}
-              <b>{places.length}</b>
+        <section className="mte-cats" aria-label={t("explore.topicsAria")}>
+          <div className="mte-cats__head">
+            <h2 className="mte-cats__title">{t("explore.topicsTitle")}</h2>
+            {(activeCat || query.trim() || sector !== "todos") && (
+              <button type="button" className="mte-clear" onClick={clearAll}>{t("explore.clearFilters")}</button>
+            )}
+          </div>
+
+          <div className="mte-cats__bar-wrap">
+            <button type="button" className="mte-cats__arrow mte-cats__arrow--left" aria-label={lang === "es" ? "Ver categorías anteriores" : "See previous categories"} onClick={() => scrollBar(-1)}>
+              <span aria-hidden="true">‹</span>
+            </button>
+            <div className="mte-cats__fade mte-cats__fade--left" aria-hidden="true" />
+            <div className="mte-cats__bar" ref={barRef}>
+              <button
+                ref={(el) => { btnRefs.current["all"] = el; }}
+                type="button"
+                className={`mte-medal${activeCat === null ? " is-active" : ""}`}
+                onClick={clearAll}
+                aria-pressed={activeCat === null}
+              >
+                <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name="compass" width={22} height={22} /></span>
+                <span className="mte-medal__name">{t("explore.allMaracaibo")}</span>
+                <span className="mte-medal__count">{totalCount}</span>
+              </button>
+
+              {CATEGORIES.map((cat) => {
+                const count = counts[cat.slug] ?? 0;
+                const active = activeCat === cat.slug;
+                const comingSoon = count === 0;
+                return (
+                  <button
+                    key={cat.slug}
+                    ref={(el) => { btnRefs.current[cat.slug] = el; }}
+                    type="button"
+                    className={`mte-medal${active ? " is-active" : ""}${comingSoon ? " is-soon" : ""}`}
+                    style={{ ["--cat-from" as string]: cat.from, ["--cat-to" as string]: cat.to, ["--cat-soft" as string]: cat.soft }}
+                    aria-pressed={active}
+                    onClick={() => selectCat(cat.slug)}
+                  >
+                    <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name={cat.icon} width={22} height={22} /></span>
+                    <span className="mte-medal__name">{t(cat.nameKey)}</span>
+                    <span className={`mte-medal__count${comingSoon ? " is-soon" : ""}`}>{comingSoon ? (lang === "es" ? "Próximamente" : "Coming soon") : count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mte-cats__fade mte-cats__fade--right" aria-hidden="true" />
+            <button type="button" className="mte-cats__arrow mte-cats__arrow--right" aria-label={lang === "es" ? "Ver más categorías" : "See more categories"} onClick={() => scrollBar(1)}>
+              <span aria-hidden="true">›</span>
             </button>
           </div>
+        </section>
 
-          {CATEGORY_GROUPS.map((group) => {
-            const groupCategories = CATEGORIES.filter((item) => item.group === group.slug);
-            if (groupCategories.length === 0) return null;
-            return (
-              <div className="mte-filters__row" key={group.slug}>
-                <span className="mte-filters__label">{t(`explore.group.${group.slug}`)}</span>
-                <div className="mte-filters__chips">
-                  {groupCategories.map((item) => (
-                    <button
-                      key={item.slug}
-                      type="button"
-                      aria-pressed={category === item.slug}
-                      className={`mte-chip${category === item.slug ? " is-active" : ""}`}
-                      style={{
-                        ["--from" as string]: item.from,
-                        ["--to" as string]: item.to,
-                        ["--soft" as string]: item.soft,
-                      }}
-                      onClick={() => selectCategory(item.slug)}
-                    >
-                      <CategoryIcon name={item.icon} width={15} height={15} />
-                      {t(item.nameKey)}
-                      <b>{counts[item.slug] ?? 0}</b>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {hasSector && (
-          <div className="mte-filters__row mte-sector" role="group" aria-label={t("explore.sectorGroup")}>
-            <span className="mte-filters__label">{t("explore.sectorLabel")}</span>
-            <div className="mte-filters__chips">
-              {(
-                [
-                  ["todos", t("explore.sectorAll")],
-                  ["publico", t("explore.sectorPublic")],
-                  ["privado", t("explore.sectorPrivate")],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`mte-chip${sector === value ? " is-active" : ""}`}
-                  aria-pressed={sector === value}
-                  onClick={() => setSector(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="mte-results">
-          <div>
-            <h2 className="mte-results__title">
-              {deferredQuery.trim()
-                ? t("explore.searchResults", { q: deferredQuery.trim() })
-                : activeCategory
-                  ? t(activeCategory.nameKey)
-                  : t("explore.all")}
-            </h2>
-            <p className="mte-results__count" role="status" aria-live="polite">
-              {loading
-                ? t("explore.loading")
-                : visible.length === 1
-                  ? t("explore.countOne")
-                  : t("explore.countMany", { n: visible.length })}
+        <div className="mte-results-head">
+          <div className="mte-results-head__left">
+            <p className="mte-results-count" aria-live="polite">
+              {visibleAll.length === 1 ? t("explore.countOne") : t("explore.countMany").replace("{n}", String(visibleAll.length))}
             </p>
           </div>
-          <div className="mte-sort" role="group" aria-label={t("explore.sort")}>
-            <span>
-              <IconSort width={15} height={15} />
-              {t("explore.sort")}
-            </span>
-            <button
-              type="button"
-              className={sort === "popular" ? "is-active" : undefined}
-              onClick={() => setSort("popular")}
-            >
-              {sort === "popular" && <IconCheck width={13} height={13} />}
-              {t("explore.sortPopular")}
-            </button>
-            <button
-              type="button"
-              className={sort === "az" ? "is-active" : undefined}
-              onClick={() => setSort("az")}
-            >
-              {sort === "az" && <IconCheck width={13} height={13} />}
-              {t("explore.sortAz")}
-            </button>
+
+          <div className="mte-sort" role="group" aria-label={lang === "es" ? "Orden" : "Sort"}>
+            <button type="button" className={sort === "popular" ? "is-active" : undefined} onClick={() => setSort("popular")}>{t("explore.sortPopular")}</button>
+            <button type="button" className={sort === "az" ? "is-active" : undefined} onClick={() => setSort("az")}>{t("explore.sortAz")}</button>
           </div>
         </div>
 
         {view === "map" ? (
-          <div className="mte-map vm-explore__map">
-            {loading ? (
-              <div className="mte-map-skeleton vm-map-skeleton" aria-busy="true" />
-            ) : (
-              <Suspense fallback={<div className="mte-map-skeleton vm-map-skeleton" aria-busy="true" />}>
+          <div className="mte-map-layout">
+            <div className="mte-map-card">
+              <Suspense fallback={<div className="mte-map-skeleton mt-skeleton" aria-hidden="true" />}>
                 <MapView
                   places={mapList}
                   selectedSlug={mapFocus}
-                  overview={overview}
+                  overview={activeCat === null && !deferredQuery}
                   onSelect={setMapFocus}
                   onOpenPlace={onOpenPlace}
                 />
               </Suspense>
-            )}
-          </div>
-        ) : loading ? (
-          <PlaceGrid busy>
-            {Array.from({ length: 9 }, (_, index) => (
-              <PlaceCardSkeleton key={index} />
-            ))}
-          </PlaceGrid>
-        ) : visible.length === 0 ? (
-          <div className="mte-empty">
-            <svg className="mte-empty__sun" viewBox="0 0 120 120" aria-hidden="true" fill="none">
-              <circle cx="60" cy="60" r="56" fill="#FFE08A" opacity="0.45" />
-              <g stroke="#FFC83D" strokeWidth="5" strokeLinecap="round">
-                {Array.from({ length: 12 }, (_, i) => (
-                  <line key={i} x1="60" y1="14" x2="60" y2="24" transform={`rotate(${i * 30} 60 60)`} />
-                ))}
-              </g>
-              <circle cx="60" cy="60" r="28" fill="#FFC83D" />
-              <path d="M50 66 Q60 58 70 66" stroke="#0B2A4A" strokeWidth="3" strokeLinecap="round" />
-              <circle cx="52" cy="54" r="2.5" fill="#0B2A4A" />
-              <circle cx="68" cy="54" r="2.5" fill="#0B2A4A" />
-            </svg>
-            <h2>{t("explore.empty")}</h2>
-            <p>{t("explore.emptyBody")}</p>
-            <button
-              type="button"
-              className="mt-btn mt-btn--primary"
-              onClick={() => {
-                setQuery("");
-                setCategory(null);
-                setSector("todos");
-              }}
-            >
-              {t("explore.seeAllCta")}
-              <IconArrowRight width={16} height={16} />
-            </button>
+            </div>
+            <div className="mte-map-list">
+              {mapList.map((place) => (
+                <button key={place.slug} type="button" className={`mte-map-item${mapFocus === place.slug ? " is-active" : ""}`} onClick={() => setMapFocus(place.slug)} onDoubleClick={() => onOpenPlace(place.slug)}>
+                  <span className="mte-map-item__name">{place.name}</span>
+                  <span className="mte-map-item__addr">{place.address}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <>
-            <PlaceGrid>
-              {cards.map((place, index) => (
-                <PlaceCard
-                  key={place.slug}
-                  place={place}
-                  eager={index < 2}
-                  onOpen={onOpenPlace}
-                  onToggleSave={onToggleSave}
-                  saved={savedSet.has(place.slug)}
-                />
-              ))}
-            </PlaceGrid>
-            {visible.length > cards.length && (
+            <div key={`${activeCat ?? "all"}-${deferredQuery}-${sector}-${sort}`} className="mte-results mte-results--swap">
+              {isHotelEmpty ? (
+                <div className="mte-empty mte-empty--soon">
+                  <div className="mte-empty__icon" aria-hidden="true"><CategoryIcon name="bed" width={56} height={56} /></div>
+                  <p className="mte-empty__title">{lang === "es" ? "Próximamente en Maracaibo" : "Coming soon to Maracaibo"}</p>
+                  <p className="mte-empty__text">{lang === "es" ? "Estamos preparando los mejores lugares para hospedarte en Maracaibo." : "We are preparing the best places to stay in Maracaibo."}</p>
+                  <button type="button" className="mte-clear mte-clear--solid" onClick={clearAll}>{t("explore.allMaracaibo")}</button>
+                </div>
+              ) : (
+                <PlaceGrid busy={loading}>
+                  {loading
+                    ? Array.from({ length: cols * 2 }, (_, index) => <PlaceCardSkeleton key={index} />)
+                    : visible.map((place, index) => {
+                        const c = CATEGORIES.find((x) => x.slug === primaryCategory(place));
+                        return (
+                          <div key={place.slug} className="mte-card-reveal" style={{ animationDelay: `${Math.min(index, 11) * 80}ms`, ["--cat-from" as string]: c?.from, ["--cat-to" as string]: c?.to, ["--cat-soft" as string]: c?.soft }}>
+                            <PlaceCard
+                              place={place}
+                              saved={savedSet.has(place.slug)}
+                              onOpen={onOpenPlace}
+                              onToggleSave={onToggleSave}
+                              eager={index < cols}
+                            />
+                          </div>
+                        );
+                      })}
+                </PlaceGrid>
+              )}
+            </div>
+
+            {!loading && !isHotelEmpty && visibleAll.length === 0 && (
+              <div className="mte-empty">
+                <p className="mte-empty__title">{t("explore.empty")}</p>
+                <p className="mte-empty__text">{t("explore.emptyBody")}</p>
+                <button type="button" className="mte-clear mte-clear--solid" onClick={clearAll}>{t("explore.seeAllCta")}</button>
+              </div>
+            )}
+
+            {!loading && activeCat === null && !deferredQuery && sector === "todos" && visibleAll.length > visibleCount && (
               <div className="mte-more">
-                <button type="button" className="mt-btn mt-btn--soft" onClick={() => setLimit((value) => value + PAGE_SIZE)}>
-                  {t("places.more")}
-                  <IconArrowRight width={16} height={16} />
+                <button type="button" className="mte-clear mte-clear--solid" onClick={() => setVisibleCount((n) => n + 12)}>
+                  {lang === "es" ? "Ver más lugares" : "See more places"}
                 </button>
-                <span>
-                  {t("explore.showing", { n: cards.length, total: visible.length })}
-                </span>
               </div>
             )}
           </>

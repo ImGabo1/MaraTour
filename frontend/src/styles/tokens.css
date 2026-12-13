@@ -78,8 +78,8 @@
   --mt-sun-wash: rgba(255, 224, 138, 0.6);
 
   /* --- Layout --- */
-  --mt-container: 1280px;
-  --mt-gutter: clamp(16px, 4vw, 40px);
+  --mt-container: min(1560px, 96vw);
+  --mt-gutter: clamp(16px, 3vw, 40px);
   --mt-tap: 44px;
   --mt-tabbar-h: 68px;
   --mt-topbar-h: 72px;

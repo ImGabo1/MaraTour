@@ -6,6 +6,7 @@ export type Page =
   | "registro"
   | "inicio"
   | "explorar"
+  | "esencia"
   | "plan"
   | "diccionario"
   | "mi-ruta";
@@ -16,13 +17,14 @@ const PAGES: readonly Page[] = [
   "registro",
   "inicio",
   "explorar",
+  "esencia",
   "plan",
   "diccionario",
   "mi-ruta",
 ];
 
 const PAGE_PATTERN =
-  /^#\/?(bienvenida|entrar|registro|inicio|explorar|plan|diccionario|mi-ruta)(?:\/|$)/;
+  /^#\/?(bienvenida|entrar|registro|inicio|explorar|esencia|plan|diccionario|mi-ruta)(?:\/|$)/;
 
 function readPage(): Page {
   // Un enlace compartido a una ficha (#/lugar/<slug>) se abre sobre Inicio:

@@ -5,7 +5,7 @@ import { InstallPrompt } from "./components/InstallPrompt";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { PanoViewer } from "./components/PanoViewer";
 import { PlaceSheet } from "./components/PlaceSheet";
-import { IconBridge, IconChat, IconSparkles } from "./components/icons";
+import { IconArrowRight, IconBridge, IconChat, IconSparkles } from "./components/icons";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useOnline } from "./hooks/useOnline";
 import { usePageRoute, type Page } from "./hooks/usePageRoute";
@@ -31,6 +31,7 @@ import {
 } from "./lib/auth";
 import { AuthPage } from "./pages/AuthPage";
 import { DictionaryPage } from "./pages/DictionaryPage";
+import { EssencePage } from "./pages/EssencePage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
 import { PlannerPage } from "./pages/PlannerPage";
@@ -215,6 +216,8 @@ export default function App() {
           />
         )}
 
+        {viewPage === "esencia" && <EssencePage onOpenPlace={open} />}
+
         {viewPage === "plan" && (
           <PlannerPage
             places={places}
@@ -242,17 +245,33 @@ export default function App() {
       </div>
 
       <footer className="vm-footer">
-        <div className="container vm-footer__grid">
-          <div className="vm-footer__brand">
-            <span className="vm-footer__mark" aria-hidden="true">
-              <IconBridge width={24} height={24} />
-            </span>
-            <div>
-              <strong>Visita Maracaibo</strong>
-              <p>{t("footer.tagline")}</p>
+        <div className="vm-footer__cta">
+          <div className="container vm-footer__cta-inner">
+            <div className="vm-footer__brand vm-footer__brand--hero">
+              <span className="vm-footer__mark" aria-hidden="true">
+                <IconBridge width={28} height={28} />
+              </span>
+              <div>
+                <p className="vm-footer__eyebrow">{t("home.final.kicker")}</p>
+                <strong className="vm-footer__title">Visita Maracaibo</strong>
+                <p className="vm-footer__tagline">{t("footer.tagline")}</p>
+              </div>
+            </div>
+
+            <div className="vm-footer__cta-actions">
+              <button type="button" className="vm-btn vm-btn--primary" onClick={() => navigate("explorar")}>
+                {t("home.final.start")}
+                <IconArrowRight width={16} height={16} />
+              </button>
+              <button type="button" className="vm-btn vm-btn--soft" onClick={openChat}>
+                <IconChat width={16} height={16} />
+                {t("shell.footer.helpButton")}
+              </button>
             </div>
           </div>
+        </div>
 
+        <div className="container vm-footer__grid">
           <nav className="vm-footer__nav" aria-label={t("nav.home")}>
             <a href="#/inicio">{t("nav.home")}</a>
             <a href="#/explorar">{t("nav.explore")}</a>
@@ -264,10 +283,6 @@ export default function App() {
           <div className="vm-footer__help">
             <p className="vm-kicker">{t("shell.footer.helpKicker")}</p>
             <p>{t("shell.footer.helpBody")}</p>
-            <button type="button" className="vm-btn vm-btn--soft" onClick={openChat}>
-              <IconChat width={16} height={16} />
-              {t("shell.footer.helpButton")}
-            </button>
           </div>
         </div>
         <div className="container vm-footer__legal">

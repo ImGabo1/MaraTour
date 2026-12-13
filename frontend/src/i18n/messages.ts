@@ -33,6 +33,7 @@ export const LANGUAGES: readonly LanguageMeta[] = [
 
 const es = {
   "nav.explore": "Explorar",
+  "nav.essence": "Cultura",
   "nav.map": "Mapa",
   "nav.places": "Lugares",
   "nav.install": "Instalar app",
@@ -100,6 +101,7 @@ const es = {
   "category.noche": "Vida nocturna",
   "category.transporte": "Transporte",
   "category.arquitectura": "Arquitectura",
+  "category.hospedaje": "Hoteles y posadas",
 
   "map.kicker": "Ubícate",
   "map.title": "Mapa de Maracaibo",
@@ -210,6 +212,7 @@ export type MessageKey = BaseKey | ExtraKey;
 
 const en: Record<BaseKey, string> = {
   "nav.explore": "Explore",
+  "nav.essence": "Culture",
   "nav.map": "Map",
   "nav.places": "Places",
   "nav.install": "Install app",
@@ -276,6 +279,7 @@ const en: Record<BaseKey, string> = {
   "category.noche": "Nightlife",
   "category.transporte": "Transport",
   "category.arquitectura": "Architecture",
+  "category.hospedaje": "Hotels & inns",
 
   "map.kicker": "Find your way",
   "map.title": "Maracaibo map",
@@ -382,6 +386,7 @@ const en: Record<BaseKey, string> = {
 
 const pt: Record<BaseKey, string> = {
   "nav.explore": "Explorar",
+  "nav.essence": "Cultura",
   "nav.map": "Mapa",
   "nav.places": "Lugares",
   "nav.install": "Instalar app",
@@ -449,6 +454,7 @@ const pt: Record<BaseKey, string> = {
   "category.noche": "Vida noturna",
   "category.transporte": "Transporte",
   "category.arquitectura": "Arquitetura",
+  "category.hospedaje": "Hotéis e pousadas",
 
   "map.kicker": "Localize-se",
   "map.title": "Mapa de Maracaibo",
@@ -555,6 +561,7 @@ const pt: Record<BaseKey, string> = {
 
 const fr: Record<BaseKey, string> = {
   "nav.explore": "Explorer",
+  "nav.essence": "Culture",
   "nav.map": "Carte",
   "nav.places": "Lieux",
   "nav.install": "Installer l'app",
@@ -622,6 +629,7 @@ const fr: Record<BaseKey, string> = {
   "category.noche": "Vie nocturne",
   "category.transporte": "Transport",
   "category.arquitectura": "Architecture",
+  "category.hospedaje": "Hôtels et auberges",
 
   "map.kicker": "Repérez-vous",
   "map.title": "Carte de Maracaibo",
@@ -728,6 +736,7 @@ const fr: Record<BaseKey, string> = {
 
 const de: Record<BaseKey, string> = {
   "nav.explore": "Entdecken",
+  "nav.essence": "Kultur",
   "nav.map": "Karte",
   "nav.places": "Orte",
   "nav.install": "App installieren",
@@ -795,6 +804,7 @@ const de: Record<BaseKey, string> = {
   "category.noche": "Nachtleben",
   "category.transporte": "Verkehr",
   "category.arquitectura": "Architektur",
+  "category.hospedaje": "Hotels & Pensionen",
 
   "map.kicker": "Orientierung",
   "map.title": "Karte von Maracaibo",
@@ -901,6 +911,7 @@ const de: Record<BaseKey, string> = {
 
 const it: Record<BaseKey, string> = {
   "nav.explore": "Esplora",
+  "nav.essence": "Cultura",
   "nav.map": "Mappa",
   "nav.places": "Luoghi",
   "nav.install": "Installa app",
@@ -968,6 +979,7 @@ const it: Record<BaseKey, string> = {
   "category.noche": "Vita notturna",
   "category.transporte": "Trasporti",
   "category.arquitectura": "Architettura",
+  "category.hospedaje": "Hotel e alloggi",
 
   "map.kicker": "Orientati",
   "map.title": "Mappa di Maracaibo",
@@ -1074,6 +1086,7 @@ const it: Record<BaseKey, string> = {
 
 const ru: Record<BaseKey, string> = {
   "nav.explore": "Обзор",
+  "nav.essence": "Культура",
   "nav.map": "Карта",
   "nav.places": "Места",
   "nav.install": "Установить приложение",
@@ -1141,6 +1154,7 @@ const ru: Record<BaseKey, string> = {
   "category.noche": "Ночная жизнь",
   "category.transporte": "Транспорт",
   "category.arquitectura": "Архитектура",
+  "category.hospedaje": "Отели и гостевые дома",
 
   "map.kicker": "Ориентируйтесь",
   "map.title": "Карта Маракайбо",
@@ -1247,6 +1261,7 @@ const ru: Record<BaseKey, string> = {
 
 const zh: Record<BaseKey, string> = {
   "nav.explore": "探索",
+  "nav.essence": "文化",
   "nav.map": "地图",
   "nav.places": "地点",
   "nav.install": "安装应用",
@@ -1313,6 +1328,7 @@ const zh: Record<BaseKey, string> = {
   "category.noche": "夜生活",
   "category.transporte": "交通",
   "category.arquitectura": "建筑",
+  "category.hospedaje": "酒店与旅馆",
 
   "map.kicker": "找到方向",
   "map.title": "马拉开波地图",
@@ -1417,6 +1433,7 @@ const zh: Record<BaseKey, string> = {
 
 const ja: Record<BaseKey, string> = {
   "nav.explore": "探索",
+  "nav.essence": "文化",
   "nav.map": "地図",
   "nav.places": "スポット",
   "nav.install": "アプリをインストール",
@@ -1483,6 +1500,7 @@ const ja: Record<BaseKey, string> = {
   "category.noche": "ナイトライフ",
   "category.transporte": "交通",
   "category.arquitectura": "建築",
+  "category.hospedaje": "ホテル・宿泊",
 
   "map.kicker": "現在地を確認",
   "map.title": "マラカイボの地図",
@@ -1587,6 +1605,7 @@ const ja: Record<BaseKey, string> = {
 
 const ar: Record<BaseKey, string> = {
   "nav.explore": "استكشف",
+  "nav.essence": "الثقافة",
   "nav.map": "الخريطة",
   "nav.places": "الأماكن",
   "nav.install": "تثبيت التطبيق",
@@ -1653,6 +1672,7 @@ const ar: Record<BaseKey, string> = {
   "category.noche": "الحياة الليلية",
   "category.transporte": "النقل",
   "category.arquitectura": "العمارة",
+  "category.hospedaje": "فنادق ونُزل",
 
   "map.kicker": "حدد موقعك",
   "map.title": "خريطة ماراكايبو",

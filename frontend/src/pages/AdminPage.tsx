@@ -26,11 +26,12 @@ import {
   exportAdminState,
   getFileUrl,
   importAdminState,
-  loadAdminState,
+  applyPublishedState,
+  loadAdminDraft,
   loadRepoAdminState,
   putFile,
-  resetAdminState,
-  saveAdminState,
+  resetAdminDraft,
+  saveAdminDraft,
   slugify,
   type AdminCategory,
   type AdminPlace,
@@ -194,7 +195,7 @@ export function AdminPage({ places, onOpenPlace }: Props) {
   const [showPin, setShowPin] = useState(false);
   const [authed, setAuthed] = useState(() => sessionStorage.getItem("maratour-admin-auth") === "1");
   const [tab, setTab] = useState<Tab>("inicio");
-  const [state, setState] = useState<AdminState>(() => loadAdminState());
+  const [state, setState] = useState<AdminState>(() => loadAdminDraft());
   const [query, setQuery] = useState("");
   const [catFilter, setCatFilter] = useState<string>("all");
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter>("all");
@@ -203,7 +204,7 @@ export function AdminPage({ places, onOpenPlace }: Props) {
   const [animReplay, setAnimReplay] = useState(0);
 
   useEffect(() => {
-    saveAdminState(state);
+    saveAdminDraft(state);
   }, [state]);
 
   const categories = state.categories;
@@ -1554,9 +1555,10 @@ export function AdminPage({ places, onOpenPlace }: Props) {
                         flash("No se encontró /maratour-admin.json en el sitio.");
                         return;
                       }
-                      saveAdminState(repo);
+                      resetAdminDraft();
+                      applyPublishedState(repo);
                       setState(repo);
-                      flash("Configuración del repo cargada.");
+                      flash("Configuración publicada del repo cargada (borrador local limpiado).");
                     }}
                   >
                     Cargar config del repo
@@ -1565,10 +1567,13 @@ export function AdminPage({ places, onOpenPlace }: Props) {
                     className="adm-btn adm-btn--danger"
                     type="button"
                     onClick={() => {
-                      if (confirm("¿Restablecer todos los cambios locales del panel admin?")) {
-                        resetAdminState();
-                        setState(loadAdminState());
-                        flash("Cambios locales restablecidos.");
+                      if (confirm("¿Restablecer borrador local y recargar la config publicada del repo?")) {
+                        resetAdminDraft();
+                        void loadRepoAdminState().then((repo) => {
+                          if (repo) { applyPublishedState(repo); setState(repo); }
+                          else { setState(loadAdminDraft()); }
+                          flash("Borrador restablecido a la config publicada.");
+                        });
                       }
                     }}
                   >

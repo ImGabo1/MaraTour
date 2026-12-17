@@ -45,7 +45,8 @@ export interface AdminState {
   home: AdminHomeConfig;
 }
 
-const KEY = "maratour-admin-v1";
+const DRAFT_KEY = "maratour-admin-v1";
+const PUBLISHED_KEY = "maratour-admin-published-v1";
 const DB_NAME = "maratour-admin";
 const DB_STORE = "files";
 
@@ -106,26 +107,38 @@ function normalizeState(parsed: Partial<AdminState> | null | undefined): AdminSt
   };
 }
 
-export function loadAdminState(): AdminState {
+function readState(key: string): AdminState | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaultState();
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
     return normalizeState(JSON.parse(raw) as Partial<AdminState>);
   } catch {
-    return defaultState();
+    return null;
   }
 }
 
-/** Carga config publicada en /maratour-admin.json (repo) si no hay cambios locales. */
+/** Config publicada (la que ven todos los dispositivos). */
+export function loadAdminState(): AdminState {
+  return readState(PUBLISHED_KEY) ?? readState(DRAFT_KEY) ?? defaultState();
+}
+
+/** Borrador local del editor admin (no publicado). */
+export function loadAdminDraft(): AdminState {
+  return readState(DRAFT_KEY) ?? readState(PUBLISHED_KEY) ?? defaultState();
+}
+
+/** Carga la config publicada del repo. Si hay borrador local, no lo pisa (preview del editor). */
 export async function seedAdminStateFromRepo(): Promise<AdminState | null> {
   try {
-    if (localStorage.getItem(KEY)) return null; // respetar cambios locales
-    const res = await fetch("/maratour-admin.json", { cache: "no-store" });
+    const res = await fetch(`/maratour-admin.json?v=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) return null;
     const json = (await res.json()) as Partial<AdminState>;
     const state = normalizeState(json);
-    localStorage.setItem(KEY, JSON.stringify(state));
-    window.dispatchEvent(new CustomEvent("maratour-admin-change"));
+    // Si este navegador tiene borrador local del admin, mantenemos la vista previa local.
+    if (!localStorage.getItem(DRAFT_KEY)) {
+      localStorage.setItem(PUBLISHED_KEY, JSON.stringify(state));
+      window.dispatchEvent(new CustomEvent("maratour-admin-change"));
+    }
     return state;
   } catch {
     return null;
@@ -134,7 +147,7 @@ export async function seedAdminStateFromRepo(): Promise<AdminState | null> {
 
 export async function loadRepoAdminState(): Promise<AdminState | null> {
   try {
-    const res = await fetch("/maratour-admin.json", { cache: "no-store" });
+    const res = await fetch(`/maratour-admin.json?v=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) return null;
     return normalizeState((await res.json()) as Partial<AdminState>);
   } catch {
@@ -142,14 +155,31 @@ export async function loadRepoAdminState(): Promise<AdminState | null> {
   }
 }
 
+/** Guarda borrador local del admin (no publica a otros dispositivos). */
+export function saveAdminDraft(state: AdminState) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(state));
+  // vista previa local en este dispositivo:
+  localStorage.setItem(PUBLISHED_KEY, JSON.stringify(state));
+  window.dispatchEvent(new CustomEvent("maratour-admin-change"));
+}
+
 export function saveAdminState(state: AdminState) {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  saveAdminDraft(state);
+}
+
+export function applyPublishedState(state: AdminState) {
+  localStorage.setItem(PUBLISHED_KEY, JSON.stringify(state));
+  window.dispatchEvent(new CustomEvent("maratour-admin-change"));
+}
+
+export function resetAdminDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+  localStorage.removeItem(PUBLISHED_KEY);
   window.dispatchEvent(new CustomEvent("maratour-admin-change"));
 }
 
 export function resetAdminState() {
-  localStorage.removeItem(KEY);
-  window.dispatchEvent(new CustomEvent("maratour-admin-change"));
+  resetAdminDraft();
 }
 
 export function subscribeAdmin(cb: () => void) {
@@ -245,7 +275,7 @@ export function importAdminState(raw: string): AdminState {
       heroSlides: Array.isArray((home as any).heroSlides) && (home as any).heroSlides.length ? ((home as any).heroSlides as AdminHeroSlide[]) : base.home.heroSlides,
     },
   };
-  saveAdminState(next);
+  saveAdminDraft(next);
   return next;
 }
 

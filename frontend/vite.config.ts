@@ -49,9 +49,16 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,webp,ico,json,woff2}"],
         // Las fotos de los lugares se guardan al verlas (runtimeCaching), no en la
         // instalación: son varios MB y no deben bloquear la primera visita.
-        globIgnores: ["**/media/lugares/**", "**/media/360/**", "**/media/video/**", "**/media/galeria/**"],
+        // maratour-admin.json se sirve por red para que los cambios publicados se apliquen.
+        globIgnores: ["**/media/lugares/**", "**/media/360/**", "**/media/video/**", "**/media/galeria/**", "**/maratour-admin.json"],
         navigateFallback: "/index.html",
         runtimeCaching: [
+          {
+            // Config publicada del admin: siempre intentar red para reflejar cambios.
+            urlPattern: /\/maratour-admin\.json/i,
+            handler: "NetworkFirst",
+            options: { cacheName: "admin-config", expiration: { maxEntries: 1, maxAgeSeconds: 60 * 60 * 24 } },
+          },
           {
             // Datos de la API (cualquier origen): muestra lo guardado y refresca en segundo plano.
             urlPattern: /\/api\/.*/i,

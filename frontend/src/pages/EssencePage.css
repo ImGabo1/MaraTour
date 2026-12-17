@@ -25,7 +25,35 @@
 :root[data-theme="dark"] .mte2-title span { color: #FFC83D; }
 .mte2-lead { margin: 0; max-width: 60ch; color: var(--mt-text-soft); font-size: var(--mt-fs-body); line-height: 1.6; margin-inline: auto; }
 
-.mte2-section { margin-top: clamp(28px, 4vw, 48px); }
+.mte2-quicknav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mte2-quicknav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mt-glass-border);
+  background: var(--mt-glass-strong);
+  color: var(--mt-text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--mt-shadow-soft);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.mte2-quicknav button:hover { transform: translateY(-2px); background: var(--mt-sun-300); color: var(--mt-ink); }
+:root[data-theme="dark"] .mte2-quicknav button { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); }
+:root[data-theme="dark"] .mte2-quicknav button:hover { background: var(--mt-sun-500); color: var(--mt-ink); }
+
+.mte2-section { margin-top: clamp(28px, 4vw, 48px); scroll-margin-top: 88px; }
 .mte2-section__head { display: grid; gap: 8px; margin-bottom: 18px; }
 .mte2-section__head--center { justify-items: center; text-align: center; }
 .mte2-h2 {
@@ -208,12 +236,16 @@
 }
 @media (max-width: 680px) {
   .mte2-months { grid-template-columns: repeat(4, minmax(0,1fr)); }
-  .mte2-foods { grid-template-columns: minmax(0, 1fr); }
+  .mte2-foods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mte2-food { padding: 12px; border-radius: 18px; }
+  .mte2-food__fig { min-height: 88px; }
   .mte2-traditions { grid-template-columns: minmax(0, 1fr); }
   .mte2-cal__detail { min-height: 0; }
 }
 @media (max-width: 420px) {
-  .mte2-instruments { grid-template-columns: minmax(0, 1fr); }
+  .mte2-instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mte2-instrument { padding: 12px 10px; border-radius: 18px; }
+  .mte2-instrument__fig { min-height: 104px; }
   .mte2-months { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
 
@@ -234,13 +266,13 @@
   border-color: rgba(255,255,255,0.10);
 }
 .mte2-music__icon {
-  display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 16px;
-  background: rgba(255,255,255,0.7); font-size: 26px; margin-bottom: 12px;
+  display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 15px;
+  background: rgba(255,255,255,0.85); color: #0b2a4a; margin-bottom: 12px;
   box-shadow: 0 8px 18px rgba(11,42,74,0.08);
 }
-:root[data-theme="dark"] .mte2-music__icon { background: rgba(255,255,255,0.10); box-shadow: none; }
+:root[data-theme="dark"] .mte2-music__icon { background: rgba(255,255,255,0.12); color: #ffe08a; box-shadow: none; }
 .mte2-music__card h3 { margin: 0; font-size: var(--mt-fs-body); font-weight: 900; color: var(--mt-text); }
 .mte2-music__card p { margin: 8px 0 0; color: var(--mt-text-soft); font-size: var(--mt-fs-small); line-height: 1.65; }
 
 @media (max-width: 980px) { .mte2-music { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .mte2-music { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .mte2-music { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .mte2-music__card { padding: 14px; } }

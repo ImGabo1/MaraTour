@@ -26,6 +26,8 @@ export type CategoryGroup = "cultura" | "sabores" | "aire" | "ciudad";
 export interface CategoryDef {
   slug: CategorySlug;
   nameKey: MessageKey;
+  /** Nombre directo (para categorías creadas desde admin). */
+  label?: string;
   icon: CategoryIconName;
   /** Color principal (inicio del degradado). */
   from: string;
@@ -36,6 +38,7 @@ export interface CategoryDef {
   /** Una frase corta que invita a entrar. */
   blurb: string;
   group: CategoryGroup;
+  hidden?: boolean;
 }
 
 export const CATEGORY_GROUPS: readonly {
@@ -263,17 +266,36 @@ export const FEATURED_CATEGORY_SLUGS: readonly CategorySlug[] = [
 
 const BY_SLUG = new Map<string, CategoryDef>(CATEGORIES.map((category) => [category.slug, category]));
 
+function adminCategories(): CategoryDef[] | null {
+  try {
+    const raw = localStorage.getItem("maratour-admin-v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const cats = parsed?.categories;
+    if (Array.isArray(cats) && cats.length) return cats.filter((c: any) => !c.hidden) as CategoryDef[];
+  } catch {}
+  return null;
+}
+
+export function getCategories(): CategoryDef[] {
+  return adminCategories() ?? [...CATEGORIES];
+}
+
 export function isCategorySlug(value: string): value is CategorySlug {
+  const cats = adminCategories();
+  if (cats) return cats.some((c) => c.slug === value);
   return BY_SLUG.has(value);
 }
 
 export function categoryBySlug(slug: string): CategoryDef | undefined {
+  const cats = adminCategories();
+  if (cats) return cats.find((c) => c.slug === slug) ?? BY_SLUG.get(slug);
   return BY_SLUG.get(slug);
 }
 
 /** Traduce el nombre de una categoría; si no existe en el catálogo, devuelve `fallback`. */
 export function categoryLabelKey(slug: string): MessageKey | null {
-  return BY_SLUG.get(slug)?.nameKey ?? null;
+  return categoryBySlug(slug)?.nameKey ?? BY_SLUG.get(slug)?.nameKey ?? null;
 }
 
 export interface CategoryMedia {

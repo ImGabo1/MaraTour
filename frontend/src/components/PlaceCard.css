@@ -224,6 +224,54 @@
   }
 }
 
+/* Tarjetas compactas de 2 columnas en móvil: foto limpia, texto conciso y sin desbordes. */
+@container (max-width: 245px) {
+  .mt-card__badges {
+    top: 8px;
+    left: 8px;
+    right: 46px;
+    gap: 4px;
+  }
+  .mt-badge {
+    min-height: 22px;
+    padding: 0 7px;
+    font-size: 0.62rem;
+  }
+  .mt-badge--sun-soft {
+    display: none;
+  }
+  .mt-card__body {
+    padding: 10px;
+    gap: 3px;
+  }
+  .mt-card__essence,
+  .mt-card__text {
+    display: none;
+  }
+  .mt-card__title {
+    font-size: 0.92rem;
+    line-height: 1.18;
+  }
+  .mt-card__foot {
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .mt-card__addr {
+    font-size: 0.68rem;
+  }
+  .mt-card__cta {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 7px;
+  }
+  .mt-card__save {
+    top: 6px;
+    right: 6px;
+    width: 34px;
+    height: 34px;
+  }
+}
+
 .mt-card:active .mt-card__cta {
   transform: scale(0.97);
 }

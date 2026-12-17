@@ -817,14 +817,12 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transform: scale(1.035);
   filter: saturate(1.24) contrast(1.06) brightness(1.08);
-  transition: opacity 0.9s var(--mt-ease), transform 6s ease-out;
-  will-change: opacity, transform;
+  transition: opacity 0.9s var(--mt-ease);
+  will-change: opacity;
 }
 .mth-hero--editorial .mth-hero__photo.is-active {
   opacity: 1;
-  transform: scale(1);
 }
 :root[data-theme="dark"] .mth-hero--editorial .mth-hero__photo {
   filter: saturate(1.06) brightness(0.76) contrast(1.12);
@@ -844,9 +842,9 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(96deg, rgba(8, 38, 72, 0.66) 0%, rgba(8, 38, 72, 0.36) 32%, rgba(8, 38, 72, 0.08) 56%, rgba(8, 38, 72, 0) 76%),
-    radial-gradient(ellipse 46% 54% at 76% 18%, rgba(255, 224, 110, 0.34) 0%, rgba(255, 200, 61, 0.1) 46%, rgba(255, 200, 61, 0) 72%),
-    linear-gradient(180deg, rgba(8, 38, 72, 0.08) 0%, rgba(8, 38, 72, 0) 56%, rgba(8, 38, 72, 0.42) 100%);
+    linear-gradient(96deg, rgba(8, 38, 72, 0.38) 0%, rgba(8, 38, 72, 0.18) 32%, rgba(8, 38, 72, 0.04) 56%, rgba(8, 38, 72, 0) 76%),
+    radial-gradient(ellipse 46% 54% at 76% 18%, rgba(255, 224, 110, 0.20) 0%, rgba(255, 200, 61, 0.06) 46%, rgba(255, 200, 61, 0) 72%),
+    linear-gradient(180deg, rgba(8, 38, 72, 0.04) 0%, rgba(8, 38, 72, 0) 56%, rgba(8, 38, 72, 0.22) 100%);
 }
 :root[data-theme="dark"] .mth-hero--editorial .mth-hero__shade {
   background:
@@ -999,8 +997,14 @@
 
 /* Bloque editorial principal */
 .mth-hero__copy {
-  max-width: 680px;
+  max-width: 920px;
   padding-inline: clamp(0px, 1vw, 14px);
+  padding-top: clamp(10px, 2vh, 28px);
+  padding-bottom: clamp(8px, 2vh, 24px);
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+  margin-inline: auto;
 }
 .mth-hero__index {
   display: block;
@@ -1016,10 +1020,10 @@
 .mth-hero--editorial .mth-hero__title {
   margin: 0;
   color: #fff;
-  font-size: clamp(3.5rem, 8vw, 6.4rem);
+  font-size: clamp(3.8rem, 10.5vw, 8rem);
   font-weight: 900;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
+  line-height: 0.9;
+  letter-spacing: -0.045em;
   text-shadow: 0 10px 36px rgba(7, 26, 43, 0.45);
 }
 .mth-hero__title-line {
@@ -1029,13 +1033,15 @@
 .mth-hero__subtitle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   margin: 14px 0 0;
-  padding-inline-start: 16px;
-  border-inline-start: 4px solid var(--mt-sun-500);
+  padding: 0 4px;
+  border: 0;
   color: #ffe38e;
-  font-size: clamp(1.25rem, 2.2vw, 1.72rem);
+  font-size: clamp(1.15rem, 2.1vw, 1.7rem);
   font-weight: 800;
   line-height: 1.25;
+  letter-spacing: 0.01em;
   text-shadow: 0 2px 14px rgba(7, 26, 43, 0.45);
 }
 .mth-hero--editorial .mth-hero__lead {
@@ -1052,8 +1058,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 28px;
 }
 .mth-hero__cta {
   display: inline-flex;
@@ -1465,4 +1472,14 @@
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* Perf: render diferido para secciones bajo el pliegue */
+.mth-section,
+.mth-featured,
+.mth-tools,
+.mth-routes,
+.mth-final {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 800px;
 }

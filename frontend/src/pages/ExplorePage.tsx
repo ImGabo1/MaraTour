@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { CATEGORIES } from "../data/categories";
+import { getCategories } from "../data/categories";
 import { useI18n } from "../i18n/I18nProvider";
 import { PlaceCard, PlaceCardSkeleton, PlaceGrid } from "../components/PlaceCard";
 import {
@@ -37,6 +37,21 @@ interface Props {
 
 const ALL_LIMIT = 12;
 
+function readExploreAnim() {
+  try {
+    const raw = localStorage.getItem("maratour-admin-v1");
+    if (!raw) return { anim: "fade-up" as const, stagger: 80, duration: 420 };
+    const ui = JSON.parse(raw)?.ui || {};
+    return {
+      anim: (ui.exploreAnim || "fade-up") as "fade-up" | "fade" | "zoom" | "slide" | "none",
+      stagger: Number(ui.exploreStaggerMs ?? 80),
+      duration: Number(ui.exploreDurationMs ?? 420),
+    };
+  } catch {
+    return { anim: "fade-up" as const, stagger: 80, duration: 420 };
+  }
+}
+
 export function ExplorePage({
   places,
   saved,
@@ -62,7 +77,6 @@ export function ExplorePage({
   const [cols, setCols] = useState(() => {
     if (typeof window === "undefined") return 4;
     const w = window.innerWidth;
-    if (w < 640) return 1;
     if (w < 980) return 2;
     if (w < 1280) return 3;
     return 4;
@@ -71,7 +85,7 @@ export function ExplorePage({
   useEffect(() => {
     const calc = () => {
       const w = window.innerWidth;
-      setCols(w < 640 ? 1 : w < 980 ? 2 : w < 1280 ? 3 : 4);
+      setCols(w < 980 ? 2 : w < 1280 ? 3 : 4);
     };
     calc();
     window.addEventListener("resize", calc);
@@ -143,7 +157,8 @@ export function ExplorePage({
 
   const totalCount = places.length;
   const mapList = useMemo(() => visible.slice(0, 24), [visible]);
-  const activeDef = activeCat ? CATEGORIES.find((c) => c.slug === activeCat) : null;
+  const categories = getCategories();
+  const activeDef = activeCat ? categories.find((c) => c.slug === activeCat) : null;
   const isHotelEmpty = activeCat === "hospedaje" && (counts["hospedaje"] ?? 0) === 0 && !loading;
 
   const pageStyle = activeDef
@@ -208,54 +223,54 @@ export function ExplorePage({
         <section className="mte-cats" aria-label={t("explore.topicsAria")}>
           <div className="mte-cats__head">
             <h2 className="mte-cats__title">{t("explore.topicsTitle")}</h2>
-            {(activeCat || query.trim() || sector !== "todos") && (
-              <button type="button" className="mte-clear" onClick={clearAll}>{t("explore.clearFilters")}</button>
-            )}
+            <div className="mte-cats__head-actions">
+              {(activeCat || query.trim() || sector !== "todos") && (
+                <button type="button" className="mte-clear" onClick={clearAll}>{t("explore.clearFilters")}</button>
+              )}
+              <div className="mte-cats__nav">
+                <button type="button" className="mte-cats__arrow" aria-label={lang === "es" ? "Ver categorías anteriores" : "See previous categories"} onClick={() => scrollBar(-1)}>
+                  <span aria-hidden="true">‹</span>
+                </button>
+                <button type="button" className="mte-cats__arrow" aria-label={lang === "es" ? "Ver más categorías" : "See more categories"} onClick={() => scrollBar(1)}>
+                  <span aria-hidden="true">›</span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="mte-cats__bar-wrap">
-            <button type="button" className="mte-cats__arrow mte-cats__arrow--left" aria-label={lang === "es" ? "Ver categorías anteriores" : "See previous categories"} onClick={() => scrollBar(-1)}>
-              <span aria-hidden="true">‹</span>
+          <div className="mte-cats__bar" ref={barRef}>
+            <button
+              ref={(el) => { btnRefs.current["all"] = el; }}
+              type="button"
+              className={`mte-medal${activeCat === null ? " is-active" : ""}`}
+              onClick={clearAll}
+              aria-pressed={activeCat === null}
+            >
+              <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name="compass" width={18} height={18} /></span>
+              <span className="mte-medal__name">{t("explore.allMaracaibo")}</span>
+              <span className="mte-medal__count">{totalCount}</span>
             </button>
-            <div className="mte-cats__fade mte-cats__fade--left" aria-hidden="true" />
-            <div className="mte-cats__bar" ref={barRef}>
-              <button
-                ref={(el) => { btnRefs.current["all"] = el; }}
-                type="button"
-                className={`mte-medal${activeCat === null ? " is-active" : ""}`}
-                onClick={clearAll}
-                aria-pressed={activeCat === null}
-              >
-                <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name="compass" width={22} height={22} /></span>
-                <span className="mte-medal__name">{t("explore.allMaracaibo")}</span>
-                <span className="mte-medal__count">{totalCount}</span>
-              </button>
 
-              {CATEGORIES.map((cat) => {
-                const count = counts[cat.slug] ?? 0;
-                const active = activeCat === cat.slug;
-                const comingSoon = count === 0;
-                return (
-                  <button
-                    key={cat.slug}
-                    ref={(el) => { btnRefs.current[cat.slug] = el; }}
-                    type="button"
-                    className={`mte-medal${active ? " is-active" : ""}${comingSoon ? " is-soon" : ""}`}
-                    style={{ ["--cat-from" as string]: cat.from, ["--cat-to" as string]: cat.to, ["--cat-soft" as string]: cat.soft }}
-                    aria-pressed={active}
-                    onClick={() => selectCat(cat.slug)}
-                  >
-                    <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name={cat.icon} width={22} height={22} /></span>
-                    <span className="mte-medal__name">{t(cat.nameKey)}</span>
-                    <span className={`mte-medal__count${comingSoon ? " is-soon" : ""}`}>{comingSoon ? (lang === "es" ? "Próximamente" : "Coming soon") : count}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mte-cats__fade mte-cats__fade--right" aria-hidden="true" />
-            <button type="button" className="mte-cats__arrow mte-cats__arrow--right" aria-label={lang === "es" ? "Ver más categorías" : "See more categories"} onClick={() => scrollBar(1)}>
-              <span aria-hidden="true">›</span>
-            </button>
+            {categories.map((cat) => {
+              const count = counts[cat.slug] ?? 0;
+              const active = activeCat === cat.slug;
+              const comingSoon = count === 0;
+              return (
+                <button
+                  key={cat.slug}
+                  ref={(el) => { btnRefs.current[cat.slug] = el; }}
+                  type="button"
+                  className={`mte-medal${active ? " is-active" : ""}${comingSoon ? " is-soon" : ""}`}
+                  style={{ ["--cat-from" as string]: cat.from, ["--cat-to" as string]: cat.to, ["--cat-soft" as string]: cat.soft }}
+                  aria-pressed={active}
+                  onClick={() => selectCat(cat.slug)}
+                >
+                  <span className="mte-medal__icon" aria-hidden="true"><CategoryIcon name={cat.icon} width={18} height={18} /></span>
+                  <span className="mte-medal__name">{(cat.label || t(cat.nameKey))}</span>
+                  <span className={`mte-medal__count${comingSoon ? " is-soon" : ""}`}>{comingSoon ? (lang === "es" ? "Pronto" : "Soon") : count}</span>
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -308,10 +323,15 @@ export function ExplorePage({
                 <PlaceGrid busy={loading}>
                   {loading
                     ? Array.from({ length: cols * 2 }, (_, index) => <PlaceCardSkeleton key={index} />)
-                    : visible.map((place, index) => {
-                        const c = CATEGORIES.find((x) => x.slug === primaryCategory(place));
+                    : (() => { const anim = readExploreAnim(); return visible.map((place, index) => {
+                        const c = categories.find((x) => x.slug === primaryCategory(place));
+                        const delay = anim.anim === "none" ? 0 : Math.min(index, 11) * anim.stagger;
                         return (
-                          <div key={place.slug} className="mte-card-reveal" style={{ animationDelay: `${Math.min(index, 11) * 80}ms`, ["--cat-from" as string]: c?.from, ["--cat-to" as string]: c?.to, ["--cat-soft" as string]: c?.soft }}>
+                          <div
+                            key={place.slug}
+                            className={`mte-card-reveal mte-card-reveal--${anim.anim}`}
+                            style={{ animationDelay: `${delay}ms`, animationDuration: `${anim.duration}ms`, ["--cat-from" as string]: c?.from, ["--cat-to" as string]: c?.to, ["--cat-soft" as string]: c?.soft }}
+                          >
                             <PlaceCard
                               place={place}
                               saved={savedSet.has(place.slug)}
@@ -321,7 +341,7 @@ export function ExplorePage({
                             />
                           </div>
                         );
-                      })}
+                      }); })()}
                 </PlaceGrid>
               )}
             </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { IconCalendar, IconMapPin, IconSparkles, IconArrowRight, IconSun } from "../components/icons";
+import { CategoryIcon, IconCalendar, IconFlame, IconMapPin, IconSparkles, IconArrowRight, IconSun } from "../components/icons";
 import { useI18n } from "../i18n/I18nProvider";
 import "./EssencePage.css";
 
@@ -47,11 +47,11 @@ const FOOD_FIGURES = [
   { name: "Cepillado", desc: "Hielo raspado con siropes de colores para vencer el sol zuliano.", kind: "cepillado" },
 ] as const;
 
-const MUSIC = [
-  { name: "Gaita zuliana", desc: "El sonido que define la Navidad marabina. Tamborera, furruco, cuatro y charrasca en pura fiesta.", tone: "#FFF1BF", icon: "🎶" },
-  { name: "Guaracha", desc: "Ritmo alegre y bailable que enciende cualquier reunión con sabor zuliano.", tone: "#FDE3F0", icon: "💃" },
-  { name: "Salsa", desc: "Clave, brass y pista llena. Maracaibo la baila con orgullo en cada fiesta.", tone: "#DFF3FF", icon: "🎺" },
-  { name: "Merengue", desc: "Rápido, tropical y contagioso. Imposible quedarse quieto cuando suena.", tone: "#E7F7E6", icon: "🥁" },
+const MUSIC: readonly { name: string; desc: string; tone: string; kind: "music" | "flame" | "sparkles" | "sun" }[] = [
+  { name: "Gaita zuliana", desc: "El sonido que define la Navidad marabina. Tamborera, furruco, cuatro y charrasca en pura fiesta.", tone: "#FFF1BF", kind: "music" },
+  { name: "Guaracha", desc: "Ritmo alegre y bailable que enciende cualquier reunión con sabor zuliano.", tone: "#FDE3F0", kind: "flame" },
+  { name: "Salsa", desc: "Clave, brass y pista llena. Maracaibo la baila con orgullo en cada fiesta.", tone: "#DFF3FF", kind: "sparkles" },
+  { name: "Merengue", desc: "Rápido, tropical y contagioso. Imposible quedarse quieto cuando suena.", tone: "#E7F7E6", kind: "sun" },
 ];
 
 const TRADITIONS = [
@@ -325,6 +325,13 @@ export function EssencePage({ onOpenPlace }: Props) {
     if (idx >= 0) setActiveEvent(idx);
   };
 
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  };
+
   return (
     <main className="mte2-page mt-page-enter">
       <section className="mte2-hero">
@@ -332,11 +339,18 @@ export function EssencePage({ onOpenPlace }: Props) {
           <p className="mte2-kicker"><IconSparkles width={15} height={15} /> {lang === "es" ? "Esencia marabina" : "Maracaibo essence"}</p>
           <h1 className="mte2-title">{lang === "es" ? <>Lo que hace a Maracaibo <span>única</span></> : <>What makes Maracaibo <span>unique</span></>}</h1>
           <p className="mte2-lead">{lang === "es" ? "Música, fe, sabores y tradiciones que se sienten en cada calle. Descubre el alma zuliana." : "Music, faith, flavors and traditions felt in every street. Discover the Zulia soul."}</p>
+          <nav className="mte2-quicknav" aria-label={lang === "es" ? "Secciones de cultura" : "Culture sections"}>
+            <button type="button" onClick={() => jumpTo("cultura-calendario")}><IconCalendar width={15} height={15} /> {lang === "es" ? "Calendario" : "Calendar"}</button>
+            <button type="button" onClick={() => jumpTo("cultura-instrumentos")}><CategoryIcon name="music" width={15} height={15} /> {lang === "es" ? "Instrumentos" : "Instruments"}</button>
+            <button type="button" onClick={() => jumpTo("cultura-musica")}><IconSun width={15} height={15} /> {lang === "es" ? "Música" : "Music"}</button>
+            <button type="button" onClick={() => jumpTo("cultura-sabores")}><CategoryIcon name="utensils" width={15} height={15} /> {lang === "es" ? "Sabores" : "Flavors"}</button>
+            <button type="button" onClick={() => jumpTo("cultura-tradiciones")}><IconSparkles width={15} height={15} /> {lang === "es" ? "Tradiciones" : "Traditions"}</button>
+          </nav>
         </div>
       </section>
 
       {/* Calendario */}
-      <section className="mt-container mte2-section">
+      <section id="cultura-calendario" className="mt-container mte2-section">
         <div className="mte2-section__head mte2-section__head--center">
           <p className="mte2-kicker"><IconCalendar width={15} height={15} /> {lang === "es" ? "Calendario zuliano" : "Zulian calendar"}</p>
           <h2 className="mte2-h2">{lang === "es" ? "Fechas que Maracaibo celebra" : "Dates Maracaibo celebrates"}</h2>
@@ -409,7 +423,7 @@ export function EssencePage({ onOpenPlace }: Props) {
       </section>
 
       {/* Instrumentos */}
-      <section className="mt-container mte2-section">
+      <section id="cultura-instrumentos" className="mt-container mte2-section">
         <div className="mte2-section__head">
           <p className="mte2-kicker"><IconSun width={15} height={15} /> {lang === "es" ? "Sonido zuliano" : "Zulian sound"}</p>
           <h2 className="mte2-h2">{lang === "es" ? "Instrumentos que suenan a Maracaibo" : "Instruments that sound like Maracaibo"}</h2>
@@ -431,16 +445,18 @@ export function EssencePage({ onOpenPlace }: Props) {
       </section>
 
       {/* Música */}
-      <section className="mt-container mte2-section">
+      <section id="cultura-musica" className="mt-container mte2-section">
         <div className="mte2-section__head">
-          <p className="mte2-kicker">🎵 {lang === "es" ? "Ritmos que se sienten" : "Rhythms you feel"}</p>
+          <p className="mte2-kicker"><CategoryIcon name="music" width={15} height={15} /> {lang === "es" ? "Ritmos que se sienten" : "Rhythms you feel"}</p>
           <h2 className="mte2-h2">{lang === "es" ? "Música que mueve a Maracaibo" : "Music that moves Maracaibo"}</h2>
           <p className="mte2-sub">{lang === "es" ? "De la gaita a la pista de baile: lo mejor de lo mejor para sentir el Zulia." : "From gaita to the dance floor: the very best to feel Zulia."}</p>
         </div>
         <div className="mte2-music">
           {MUSIC.map((m) => (
             <article key={m.name} className="mte2-music__card" style={{ ["--tint" as string]: m.tone }}>
-              <span className="mte2-music__icon" aria-hidden="true">{m.icon}</span>
+              <span className="mte2-music__icon" aria-hidden="true">
+                {m.kind === "music" ? <CategoryIcon name="music" width={24} height={24} /> : m.kind === "flame" ? <IconFlame width={24} height={24} /> : m.kind === "sparkles" ? <IconSparkles width={24} height={24} /> : <IconSun width={24} height={24} />}
+              </span>
               <h3>{m.name}</h3>
               <p>{m.desc}</p>
             </article>
@@ -449,9 +465,9 @@ export function EssencePage({ onOpenPlace }: Props) {
       </section>
 
       {/* Sabores */}
-      <section className="mt-container mte2-section">
+      <section id="cultura-sabores" className="mt-container mte2-section">
         <div className="mte2-section__head">
-          <p className="mte2-kicker">🍴 {lang === "es" ? "Sabores de la tierra" : "Flavors of the land"}</p>
+          <p className="mte2-kicker"><CategoryIcon name="utensils" width={15} height={15} /> {lang === "es" ? "Sabores de la tierra" : "Flavors of the land"}</p>
           <h2 className="mte2-h2">{lang === "es" ? "Platos típicos que hay que probar" : "Typical dishes you must try"}</h2>
         </div>
         <div className="mte2-foods">
@@ -466,7 +482,7 @@ export function EssencePage({ onOpenPlace }: Props) {
       </section>
 
       {/* Tradiciones */}
-      <section className="mt-container mte2-section mte2-section--last">
+      <section id="cultura-tradiciones" className="mt-container mte2-section mte2-section--last">
         <div className="mte2-section__head">
           <p className="mte2-kicker"><IconSparkles width={15} height={15} /> {lang === "es" ? "Tradición viva" : "Living tradition"}</p>
           <h2 className="mte2-h2">{lang === "es" ? "Costumbres que nos definen" : "Traditions that define us"}</h2>

@@ -8,6 +8,7 @@ import { primaryCategory, sortPlaces } from "../lib/places";
 import type { Place } from "../types";
 import { HomeChinita } from "../components/HomeChinita";
 import { PlaceImage } from "../components/PlaceImage";
+import { DEFAULT_HOME, getFileUrl, loadAdminState } from "../lib/adminStore";
 
 import "./HomePage.css";
 import { PlaceEmblem } from "../components/PlaceEmblem";
@@ -36,37 +37,38 @@ interface Props {
   onOpenChat: () => void;
 }
 
-const HERO_DESTINATIONS: readonly {
-  slug: string;
-  fallbackTitle: string;
-  src: string;
-  objectPosition: string;
-}[] = [
-  {
-    slug: "puente-rafael-urdaneta",
-    fallbackTitle: "Puente General Rafael Urdaneta",
-    src: "/media/sitios/puente-rafael-urdaneta/portada.jpg",
-    objectPosition: "50% 54%",
-  },
-  {
-    slug: "vereda-del-lago",
-    fallbackTitle: "Vereda del Lago",
-    src: "/media/sitios/vereda-del-lago/portada.jpg",
-    objectPosition: "50% 48%",
-  },
-  {
-    slug: "santa-lucia",
-    fallbackTitle: "Barrio Santa Lucía",
-    src: "/media/sitios/santa-lucia/portada.jpg",
-    objectPosition: "50% 42%",
-  },
-  {
-    slug: "paseo-del-lago",
-    fallbackTitle: "Paseo del Lago",
-    src: "/media/sitios/paseo-del-lago/portada.jpg",
-    objectPosition: "50% 52%",
-  },
-];
+const FALLBACK_HERO_DESTINATIONS = DEFAULT_HOME.heroSlides.map((s) => ({
+  slug: s.slug,
+  fallbackTitle: s.title,
+  src: s.image,
+  objectPosition: s.objectPosition,
+}));
+
+type HeroDest = { slug: string; fallbackTitle: string; src: string; objectPosition: string };
+
+function readHomeConfig() {
+  try { return loadAdminState().home; } catch { return DEFAULT_HOME; }
+}
+
+function useResolvedSlides(slides: HeroDest[]) {
+  const [resolved, setResolved] = useState<HeroDest[]>(slides);
+  const key = slides.map((s) => `${s.slug}|${s.src}|${s.objectPosition}|${s.fallbackTitle}`).join("||");
+  useEffect(() => {
+    let alive = true;
+    const objectUrls: string[] = [];
+    (async () => {
+      const out = await Promise.all(slides.map(async (s) => {
+        if (!s.src.startsWith("idb:")) return s;
+        const url = await getFileUrl(s.src);
+        if (url?.startsWith("blob:")) objectUrls.push(url);
+        return { ...s, src: url || s.src };
+      }));
+      if (alive) setResolved(out);
+    })();
+    return () => { alive = false; objectUrls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [key]);
+  return resolved;
+}
 
 const QUICK_ACTIONS: readonly {
   key: "explore" | "plan" | "dictionary" | "saved";
@@ -108,6 +110,13 @@ export function HomePage({
   const [query, setQuery] = useState("");
   const [heroSlide, setHeroSlide] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const [homeCfg, setHomeCfg] = useState(readHomeConfig());
+  useEffect(() => {
+    const on = () => setHomeCfg(readHomeConfig());
+    window.addEventListener("maratour-admin-change", on);
+    window.addEventListener("storage", on);
+    return () => { window.removeEventListener("maratour-admin-change", on); window.removeEventListener("storage", on); };
+  }, []);
   const featuredRef = useRef<HTMLElement>(null);
   const [featProgress, setFeatProgress] = useState(0);
   const quickRef = useRef<HTMLElement>(null);
@@ -147,6 +156,7 @@ export function HomePage({
 
   useEffect(() => {
     let raf = 0;
+    let last = -1;
     const update = () => {
       raf = 0;
       const el = featuredRef.current;
@@ -156,7 +166,10 @@ export function HomePage({
       const total = el.offsetHeight - vh * 0.82;
       const scrolled = clamp(-rect.top + vh * 0.18, 0, Math.max(1, total));
       const p = total > 0 ? scrolled / total : (rect.top < vh * 0.35 ? 1 : 0);
-      setFeatProgress(clamp(p, 0, 1));
+      const next = clamp(p, 0, 1);
+      if (Math.abs(next - last) < 0.01) return;
+      last = next;
+      setFeatProgress(next);
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -164,13 +177,23 @@ export function HomePage({
     window.addEventListener("resize", onScroll);
     return () => { if (raf) cancelAnimationFrame(raf); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, []);
+  const heroSlidesInput = useMemo(() => (
+    (homeCfg.heroSlides && homeCfg.heroSlides.length ? homeCfg.heroSlides : FALLBACK_HERO_DESTINATIONS).map((s: any) => ({
+      slug: s.slug,
+      fallbackTitle: s.title ?? s.fallbackTitle ?? s.slug,
+      src: s.image ?? s.src,
+      objectPosition: s.objectPosition || "50% 50%",
+    }))
+  ), [homeCfg.heroSlides]);
+  const heroSlides = useResolvedSlides(heroSlidesInput);
   const highlights = useMemo(() => sortPlaces(places, "popular").slice(0, 8), [places]);
   useEffect(() => {
     if (heroPaused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = window.setInterval(() => setHeroSlide((v) => (v + 1) % HERO_DESTINATIONS.length), 5200);
+    const ms = Math.max(2000, Number((homeCfg as any).homeHeroIntervalMs || loadAdminState().ui.homeHeroIntervalMs || 5200));
+    const id = window.setInterval(() => setHeroSlide((v) => (v + 1) % Math.max(1, heroSlides.length)), ms);
     return () => window.clearInterval(id);
-  }, [heroPaused]);
+  }, [heroPaused, heroSlides.length, homeCfg]);
   const placeBySlug = useMemo(() => new Map(places.map((place) => [place.slug, place])), [places]);
 
   const submitSearch = (event: React.FormEvent) => {
@@ -186,8 +209,9 @@ export function HomePage({
     target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   };
 
-  const activeIndexText = String(heroSlide + 1).padStart(2, "0");
-  const totalIndexText = String(HERO_DESTINATIONS.length).padStart(2, "0");
+  const safeHeroSlide = heroSlides.length ? heroSlide % heroSlides.length : 0;
+  const activeIndexText = String(safeHeroSlide + 1).padStart(2, "0");
+  const totalIndexText = String(heroSlides.length).padStart(2, "0");
 
   return (
     <main className="mth-home mt-page-enter">
@@ -201,10 +225,10 @@ export function HomePage({
         onBlurCapture={() => setHeroPaused(false)}
       >
         <div className="mth-hero__art" aria-hidden="true">
-          {HERO_DESTINATIONS.map((dest, index) => (
+          {heroSlides.map((dest, index) => (
             <img
               key={dest.slug}
-              className={`mth-hero__photo${index === heroSlide ? " is-active" : ""}`}
+              className={`mth-hero__photo${index === safeHeroSlide ? " is-active" : ""}`}
               src={dest.src}
               alt=""
               style={{ objectPosition: dest.objectPosition }}
@@ -218,7 +242,7 @@ export function HomePage({
 
         <div className="mth-hero__frame">
           <div className="mth-hero__bar">
-            <span className="mth-hero__kicker">{t("home.hero.kicker")}</span>
+            <span className="mth-hero__kicker">{homeCfg.heroKicker || t("home.hero.kicker")}</span>
             <span className="mth-hero__counter" aria-live="polite">
               {activeIndexText} / {totalIndexText}
             </span>
@@ -227,9 +251,9 @@ export function HomePage({
           <div className="mth-hero__stage">
             <div className="mth-hero__rail-left" aria-label={t("home.carousel.dots")}>
               <div className="mth-hero__dots">
-                {HERO_DESTINATIONS.map((dest, index) => {
+                {heroSlides.map((dest: HeroDest, index: number) => {
                   const placeName = placeBySlug.get(dest.slug)?.name ?? dest.fallbackTitle;
-                  const active = index === heroSlide;
+                  const active = index === safeHeroSlide;
                   return (
                     <button
                       key={dest.slug}
@@ -256,10 +280,9 @@ export function HomePage({
 
             <div className="mth-hero__copy">
               <h1 className="mth-hero__title mth-anim mth-anim--2">
-                <span className="mth-hero__title-line">Maracaibo</span>
+                <span className="mth-hero__title-line">{homeCfg.heroTitle || "Maracaibo"}</span>
               </h1>
-              <p className="mth-hero__subtitle mth-anim mth-anim--3">{t("home.hero.pill")}</p>
-              <p className="mth-hero__lead mth-anim mth-anim--4">{t("home.hero.lead")}</p>
+              <p className="mth-hero__subtitle mth-anim mth-anim--3">{homeCfg.heroSubtitle || t("home.hero.pill")}</p>
 
               <div className="mth-hero__actions mth-anim mth-anim--5">
                 <button
@@ -332,12 +355,12 @@ export function HomePage({
 
           <div className="mth-hero__dock-wrap mth-anim mth-anim--6">
             <div className="mth-dock" role="region" aria-label={t("home.carousel.aria")}>
-              {HERO_DESTINATIONS.map((dest, index) => {
+              {heroSlides.map((dest: HeroDest, index: number) => {
                 const place = placeBySlug.get(dest.slug);
                 const title = place?.name ?? dest.fallbackTitle;
                 const cat = place ? categoryBySlug(primaryCategory(place)) : undefined;
-                const catLabel = cat ? t(cat.nameKey) : "Maracaibo";
-                const active = index === heroSlide;
+                const catLabel = cat ? (cat.label || t(cat.nameKey)) : "Maracaibo";
+                const active = index === safeHeroSlide;
                 return (
                   <div key={dest.slug} className={`mth-dock__card${active ? " is-active" : ""}`}>
                     <button
@@ -357,7 +380,7 @@ export function HomePage({
                         className="mth-dock__thumb"
                         src={dest.src}
                         alt=""
-                        loading="eager"
+                        loading={index === 0 ? "eager" : "lazy"}
                         decoding="async"
                       />
                       <span className="mth-dock__meta">
@@ -386,7 +409,7 @@ export function HomePage({
 
       {/* ===== La Chinita, maracas y cuatro ===== */}
       <div id="mth-home-next">
-        <HomeChinita />
+        <HomeChinita showDate={homeCfg.chinitaShowDate} ambient={homeCfg.chinitaAmbient} sound={homeCfg.chinitaSound} particleScale={homeCfg.chinitaParticleScale} />
       </div>
 
       {/* ===== Sitios destacados (scroll-linked) ===== */}
@@ -470,7 +493,7 @@ export function HomePage({
                                     <IconMapPin width={15} height={15} />
                                     {place.name}
                                   </strong>
-                                  {category ? <span className="mth-feat__pill">{t(category.nameKey)}</span> : null}
+                                  {category ? <span className="mth-feat__pill">{(category.label || t(category.nameKey))}</span> : null}
                                 </span>
                               </button>
                               <button
@@ -480,7 +503,7 @@ export function HomePage({
                                 aria-label={`${lang === "es" ? "Abrir" : "Open"} ${place.name}`}
                               >
                                 <span className="mth-featflip__back-top">
-                                  {category ? <span className="mth-feat__pill">{t(category.nameKey)}</span> : <span />}
+                                  {category ? <span className="mth-feat__pill">{(category.label || t(category.nameKey))}</span> : <span />}
                                   <span className="mth-featflip__num">{String(index + 1).padStart(2, "0")}</span>
                                 </span>
                                 <strong className="mth-featflip__name">

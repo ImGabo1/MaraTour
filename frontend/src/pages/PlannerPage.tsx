@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CATEGORIES, categoryBySlug, type CategorySlug } from "../data/categories";
+import { getCategories, categoryBySlug, type CategorySlug } from "../data/categories";
 import { formatUsdRange, type Diet } from "../data/food";
 import { useI18n } from "../i18n/I18nProvider";
 import type { MessageKey } from "../i18n/messages";
@@ -16,7 +16,7 @@ import type { AuthSession } from "../lib/auth";
 import type { Place } from "../types";
 import { PlaceImage } from "../components/PlaceImage";
 import "./PlanPages.css";
-import { CategoryIcon, IconArrowRight, IconBulb, IconCalendar, IconCheck, IconClock, IconHeart, IconLeaf, IconRotate, IconRoute, IconSparkles, IconStar, IconUsers, IconWallet } from "../components/icons";
+import { CategoryIcon, IconArrowRight, IconBulb, IconCalendar, IconCheck, IconClock, IconHeart, IconHome, IconLeaf, IconRotate, IconRoute, IconSparkles, IconStar, IconUser, IconUsers, IconWallet, type CategoryIconName } from "../components/icons";
 
 interface Props {
   places: readonly Place[];
@@ -27,21 +27,21 @@ interface Props {
   onNavigate: (page: Page) => void;
 }
 
-const COMPANIONS: readonly { value: Companion; emoji: string }[] = [
-  { value: "solo", emoji: "🎒" },
-  { value: "pareja", emoji: "💛" },
-  { value: "familia", emoji: "🏡" },
-  { value: "amigos", emoji: "🎉" },
+const COMPANIONS: readonly { value: Companion; icon: typeof IconUser }[] = [
+  { value: "solo", icon: IconUser },
+  { value: "pareja", icon: IconHeart },
+  { value: "familia", icon: IconHome },
+  { value: "amigos", icon: IconUsers },
 ];
 
 const PACES: readonly Pace[] = ["relajado", "equilibrado", "intenso"];
 
 const BUDGETS: readonly Budget[] = ["$", "$$", "$$$"];
 
-const DIETS: readonly { value: Diet; emoji: string }[] = [
-  { value: "todos", emoji: "🍽️" },
-  { value: "vegetariano", emoji: "🥬" },
-  { value: "mariscos", emoji: "🦐" },
+const DIETS: readonly { value: Diet; icon: CategoryIconName }[] = [
+  { value: "todos", icon: "utensils" },
+  { value: "vegetariano", icon: "leaf" },
+  { value: "mariscos", icon: "waves" },
 ];
 
 const FOOD_KEYS = ["breakfast", "lunch", "dinner", "sweet"] as const;
@@ -172,21 +172,24 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                     {t("plan.with.q")}
                   </span>
                   <div className="mtn-options mtn-options--four">
-                    {COMPANIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`mtn-option${companion === option.value ? " is-active" : ""}`}
-                        onClick={() => setCompanion(option.value)}
-                      >
-                        <span className="mtn-option__emoji" aria-hidden="true">
-                          {option.emoji}
-                        </span>
-                        <strong>{t(`plan.with.${option.value}` as MessageKey)}</strong>
-                        <small>{t(`plan.with.${option.value}.hint` as MessageKey)}</small>
-                        {companion === option.value && <IconCheck width={15} height={15} />}
-                      </button>
-                    ))}
+                    {COMPANIONS.map((option) => {
+                      const Icon = option.icon;
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          className={`mtn-option${companion === option.value ? " is-active" : ""}`}
+                          onClick={() => setCompanion(option.value)}
+                        >
+                          <span className="mtn-option__icon" aria-hidden="true">
+                            <Icon width={20} height={20} />
+                          </span>
+                          <strong>{t(`plan.with.${option.value}` as MessageKey)}</strong>
+                          <small>{t(`plan.with.${option.value}.hint` as MessageKey)}</small>
+                          {companion === option.value && <IconCheck width={15} height={15} />}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -232,7 +235,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                     {t("plan.interests")}
                   </span>
                   <div className="mtn-interest-grid">
-                    {CATEGORIES.map((category) => (
+                    {getCategories().map((category) => (
                       <button
                         key={category.slug}
                         type="button"
@@ -249,7 +252,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                           <CategoryIcon name={category.icon} width={18} height={18} />
                         </span>
                         <span className="mtn-interest__copy">
-                          <strong>{t(category.nameKey)}</strong>
+                          <strong>{(category.label || t(category.nameKey))}</strong>
                           <small>{t(`plan.blurb.${category.slug}` as MessageKey)}</small>
                         </span>
                         {interests.includes(category.slug) && <IconCheck width={14} height={14} />}
@@ -315,8 +318,9 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                         className={`mtn-option mtn-option--compact${diet === option.value ? " is-active" : ""}`}
                         onClick={() => setDiet(option.value)}
                       >
-                        <strong>
-                          <span aria-hidden="true">{option.emoji}</span> {t(`plan.diet.${option.value}` as MessageKey)}
+                        <strong className="mtn-option__inline">
+                          <CategoryIcon name={option.icon} width={17} height={17} />
+                          <span>{t(`plan.diet.${option.value}` as MessageKey)}</span>
                         </strong>
                       </button>
                     ))}
@@ -370,10 +374,10 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
               <p className="mtn-kicker"><IconSparkles width={14} height={14} /> {lang === "es" ? "Tu viaje a la medida" : "Your custom trip"}</p>
               <h3 className="mtn-preview__title">{lang === "es" ? "Así va tu plan" : "Your plan so far"}</h3>
               <div className="mtn-preview__stats">
-                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">📅</span><div><b>{days}</b><small>{days === 1 ? (lang==="es"?"día":"day") : (lang==="es"?"días":"days")}</small></div></div>
-                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">{COMPANIONS.find(c=>c.value===companion)?.emoji}</span><div><b>{t(`plan.with.${companion}` as MessageKey)}</b><small>{lang==="es"?"compañía":"companions"}</small></div></div>
-                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">⚡</span><div><b>{t(`plan.pace.${pace}` as MessageKey)}</b><small>{lang==="es"?"ritmo":"pace"}</small></div></div>
-                <div className="mtn-preview__stat"><span className="mtn-preview__emoji">💰</span><div><b>{budgetLimit ? `$${budgetLimit}` : (lang === "es" ? "Libre" : "Free")}</b><small>{lang === "es" ? "por persona / día" : "per person / day"}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__icon"><IconCalendar width={18} height={18} /></span><div><b>{days}</b><small>{days === 1 ? (lang==="es"?"día":"day") : (lang==="es"?"días":"days")}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__icon">{(() => { const CIcon = COMPANIONS.find(c=>c.value===companion)?.icon || IconUsers; return <CIcon width={18} height={18} />; })()}</span><div><b>{t(`plan.with.${companion}` as MessageKey)}</b><small>{lang==="es"?"compañía":"companions"}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__icon"><IconClock width={18} height={18} /></span><div><b>{t(`plan.pace.${pace}` as MessageKey)}</b><small>{lang==="es"?"ritmo":"pace"}</small></div></div>
+                <div className="mtn-preview__stat"><span className="mtn-preview__icon"><IconWallet width={18} height={18} /></span><div><b>{budgetLimit ? `$${budgetLimit}` : (lang === "es" ? "Libre" : "Free")}</b><small>{lang === "es" ? "por persona / día" : "per person / day"}</small></div></div>
               </div>
 
               <div className="mtn-preview__block">
@@ -382,7 +386,7 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
                   {(interests.length ? interests : ["cultura"]).map((slug) => {
                     const cat = categoryBySlug(slug);
                     if (!cat) return null;
-                    return <span key={slug} className="mtn-preview__chip" style={{ ["--from" as string]: cat.from, ["--soft" as string]: cat.soft }}><CategoryIcon name={cat.icon} width={13} height={13} />{t(cat.nameKey)}</span>;
+                    return <span key={slug} className="mtn-preview__chip" style={{ ["--from" as string]: cat.from, ["--soft" as string]: cat.soft }}><CategoryIcon name={cat.icon} width={13} height={13} />{(cat.label || t(cat.nameKey))}</span>;
                   })}
                 </div>
               </div>
@@ -390,9 +394,9 @@ export function PlannerPage({ places, saved, session, onOpenPlace, onSavePlan, o
               <div className="mtn-preview__block">
                 <p className="mtn-preview__label">{lang === "es" ? "Extras" : "Extras"}</p>
                 <ul className="mtn-preview__list">
-                  <li>{want360 ? "✅" : "➖"} {t("plan.want360")}</li>
-                  <li>{wantNightlife ? "✅" : "➖"} {t("plan.nightlife")}</li>
-                  <li>🍽️ {t(`plan.diet.${diet}` as MessageKey)}</li>
+                  <li className={want360 ? "is-on" : undefined}><IconRotate width={15} height={15} /> {t("plan.want360")}</li>
+                  <li className={wantNightlife ? "is-on" : undefined}><IconStar width={15} height={15} /> {t("plan.nightlife")}</li>
+                  <li className="is-on"><CategoryIcon name={DIETS.find((d) => d.value === diet)?.icon || "utensils"} width={15} height={15} /> {t(`plan.diet.${diet}` as MessageKey)}</li>
                 </ul>
               </div>
 
@@ -509,7 +513,7 @@ function PlanResultView({
               return (
                 <span key={tag} style={{ ["--from" as string]: category.from, ["--to" as string]: category.to }}>
                   <CategoryIcon name={category.icon} width={13} height={13} />
-                  {t(category.nameKey)}
+                  {(category.label || t(category.nameKey))}
                 </span>
               );
             })}

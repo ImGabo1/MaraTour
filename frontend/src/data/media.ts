@@ -273,23 +273,34 @@ function unique(list: (string | null | undefined)[]): string[] {
   return [...new Set(list.filter((item): item is string => Boolean(item)))];
 }
 
+function adminMedia(): Record<string, PlaceMedia> | null {
+  try {
+    const raw = localStorage.getItem("maratour-admin-v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.media && typeof parsed.media === "object") return parsed.media as Record<string, PlaceMedia>;
+  } catch {}
+  return null;
+}
+
 /**
  * Aplica al lugar sus medios y sus coordenadas sin tocar los datos editoriales.
- * Prioridad de la foto: `MEDIA_MAP` (config/media.ts) → carpeta
+ * Prioridad de la foto: Admin (si existe) → `MEDIA_MAP` (config/media.ts) → carpeta
  * `media/sitios/<slug>/` → ajuste manual de PLACE_MEDIA → lo que diga la API.
  */
 export function withMedia(place: Place): Place {
-  const media = PLACE_MEDIA[place.slug];
+  const admin = adminMedia()?.[place.slug];
+  const media = { ...(PLACE_MEDIA[place.slug] || {}), ...(admin || {}) } as PlaceMedia;
   const site = SITE_MEDIA[place.slug];
   const manual = MEDIA_MAP[place.slug];
   const fixed = COORDS[place.slug];
   const apiImage = place.imageUrl ? legacyUrl(place.imageUrl) : null;
-  const imageUrl = manual?.cover ?? site?.cover ?? media?.image ?? site?.photos?.[0] ?? apiImage;
+  const imageUrl = admin?.image ?? manual?.cover ?? site?.cover ?? media?.image ?? site?.photos?.[0] ?? apiImage;
   // Los panoramas de marcador de posición (SVG) no cuentan como vista 360° real.
   const apiPano = place.panoUrl && !place.panoUrl.includes("placeholder") ? place.panoUrl : null;
   // El crédito de PLACE_MEDIA describe la portada, no las fotos propias de la galería.
-  const credited = Boolean(imageUrl) && (imageUrl === site?.cover || imageUrl === media?.image);
-  const gallery = unique([imageUrl, ...(manual?.gallery ?? site?.photos ?? []), ...(media?.gallery ?? [])]);
+  const credited = Boolean(imageUrl) && (imageUrl === site?.cover || imageUrl === media?.image || imageUrl === admin?.image);
+  const gallery = unique([imageUrl, ...(admin?.gallery ?? manual?.gallery ?? site?.photos ?? []), ...(media?.gallery ?? [])]);
 
   return {
     ...place,
@@ -298,10 +309,10 @@ export function withMedia(place: Place): Place {
     ...(fixed ? { latitude: fixed[0], longitude: fixed[1], coordsVerified: fixed[2] === 1 } : {}),
     media: place.media.map((item) => ({ ...item, url: legacyUrl(item.url) })),
     imageUrl,
-    panoUrl: manual?.pano ?? site?.panos?.[0] ?? media?.pano ?? apiPano,
-    imageCredit: credited ? media?.credit : undefined,
-    imageSource: credited ? media?.source : undefined,
+    panoUrl: admin?.pano ?? manual?.pano ?? site?.panos?.[0] ?? media?.pano ?? apiPano,
+    imageCredit: admin ? (media?.credit ?? place.imageCredit) : (credited ? media?.credit : undefined),
+    imageSource: admin ? (media?.source ?? place.imageSource) : (credited ? media?.source : undefined),
     gallery: gallery.length > 0 ? gallery : place.gallery,
-    videoUrl: manual?.video ?? site?.video ?? media?.video ?? place.videoUrl,
+    videoUrl: admin?.video ?? manual?.video ?? site?.video ?? media?.video ?? place.videoUrl,
   };
 }

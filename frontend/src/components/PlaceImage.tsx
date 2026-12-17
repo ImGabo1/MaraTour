@@ -3,6 +3,30 @@ import { getMedia, PLACEHOLDER_COVER } from "../config/media";
 import type { Place } from "../types";
 import "./PlaceImage.css";
 
+async function resolveSrc(value: string): Promise<string> {
+  if (!value.startsWith("idb:")) return value;
+  try {
+    const id = value.slice(4);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("maratour-admin", 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files"); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const blob = await new Promise<Blob | undefined>((resolve, reject) => {
+      const tx = db.transaction("files", "readonly");
+      const req = tx.objectStore("files").get(id);
+      req.onsuccess = () => resolve(req.result as Blob | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    if (!blob) return PLACEHOLDER_COVER;
+    return URL.createObjectURL(blob);
+  } catch {
+    return PLACEHOLDER_COVER;
+  }
+}
+
 /** card 3:4 · hero 4:5 (3:4 en escritorio) · thumb 3:4 · reel 9:16 */
 export type PhotoRatio = "card" | "hero" | "thumb" | "reel";
 
@@ -33,16 +57,30 @@ export function PlaceImage({
   className = "",
 }: Props) {
   const wanted = src ?? place.imageUrl ?? getMedia(place.slug).cover;
+  const [resolved, setResolved] = useState(wanted);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [wide, setWide] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
-  const shown = failed ? PLACEHOLDER_COVER : wanted;
+  const shown = failed ? PLACEHOLDER_COVER : resolved;
 
   useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
     setFailed(false);
     setLoaded(false);
     setWide(false);
+    setResolved(wanted.startsWith("idb:") ? PLACEHOLDER_COVER : wanted);
+    if (wanted.startsWith("idb:")) {
+      resolveSrc(wanted).then((url) => {
+        if (!alive) { if (url.startsWith("blob:")) URL.revokeObjectURL(url); return; }
+        if (url.startsWith("blob:")) objectUrl = url;
+        setResolved(url);
+      });
+    } else {
+      setResolved(wanted);
+    }
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [wanted]);
 
   // Una imagen en caché puede terminar de cargar antes de que React escuche onLoad.

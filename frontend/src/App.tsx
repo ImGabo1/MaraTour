@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { seedAdminStateFromRepo } from "./lib/adminStore";
 import { ChatWidget } from "./components/ChatWidget";
 import { Header } from "./components/Header";
 import { InstallPrompt } from "./components/InstallPrompt";
@@ -37,6 +38,7 @@ import { HomePage } from "./pages/HomePage";
 import { PlannerPage } from "./pages/PlannerPage";
 import { RoutePage } from "./pages/RoutePage";
 import { WelcomePage } from "./pages/WelcomePage";
+import { AdminPage } from "./pages/AdminPage";
 import type { Place } from "./types";
 
 type ExploreView = "grid" | "map";
@@ -52,7 +54,33 @@ export default function App() {
   const [session, setSession] = useState<AuthSession | null>(readSession);
   const activeKey = storageKeyFor(session);
 
-  const places = useMemo(() => mergePlaces(apiPlaces).map(withMedia), [apiPlaces]);
+  const [adminTick, setAdminTick] = useState(0);
+  useEffect(() => { void seedAdminStateFromRepo(); }, []);
+  useEffect(() => {
+    const on = () => setAdminTick((n) => n + 1);
+    window.addEventListener("maratour-admin-change", on);
+    window.addEventListener("storage", on);
+    return () => { window.removeEventListener("maratour-admin-change", on); window.removeEventListener("storage", on); };
+  }, []);
+  const places = useMemo(() => {
+    const base = mergePlaces(apiPlaces).map(withMedia);
+    try {
+      const raw = localStorage.getItem("maratour-admin-v1");
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      const overrides = Array.isArray(parsed?.places) ? parsed.places : [];
+      const hiddenSlugs = new Set(overrides.filter((p: any) => p.hidden).map((p: any) => p.slug));
+      const bySlug = new Map(base.map((p) => [p.slug, p]));
+      for (const o of overrides) {
+        if (!o?.slug) continue;
+        const prev = bySlug.get(o.slug);
+        bySlug.set(o.slug, { ...(prev || {}), ...o } as any);
+      }
+      return Array.from(bySlug.values()).filter((p: any) => !hiddenSlugs.has(p.slug)).map((p: any) => withMedia(p));
+    } catch {
+      return base;
+    }
+  }, [apiPlaces, adminTick]);
   const [saved, setSaved] = useState<string[]>(() => readSaved(activeKey));
 
   const [pano, setPano] = useState<Place | null>(null);
@@ -157,6 +185,9 @@ export default function App() {
   };
 
   if (!signedIn) {
+    if (page === "admin") {
+      return <AdminPage places={places} onOpenPlace={open} />;
+    }
     if (page === "entrar" || page === "registro") {
       return (
         <AuthPage
@@ -242,6 +273,10 @@ export default function App() {
             onNavigate={(page) => navigate(page as Page)}
           />
         )}
+
+        {viewPage === "admin" && (
+          <AdminPage places={places} onOpenPlace={open} />
+        )}
       </div>
 
       <footer className="vm-footer">
@@ -278,6 +313,7 @@ export default function App() {
             <a href="#/plan">{t("nav.planner")}</a>
             <a href="#/diccionario">{t("nav.dictionary")}</a>
             <a href="#/mi-ruta">{t("nav.saved")}</a>
+            <a href="#/admin">Admin</a>
           </nav>
 
           <div className="vm-footer__help">

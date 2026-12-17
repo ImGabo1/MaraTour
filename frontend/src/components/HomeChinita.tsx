@@ -28,16 +28,19 @@ type Fig = {
 };
 
 const W0 = 1200;
-const H0 = 640;
+const H0 = 700;
 const rnd = Math.random;
 const cl = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 
-/** Versión más oscura del color de la figura para que se lea sobre el celeste claro. */
-function inkify(c: string) {
+/** Ajusta solo colores muy claros para que mantengan definición en modo claro sin perder brillo. */
+function vividLight(c: string) {
   const [r = 0, g = 0, b = 0] = c.split(",").map(Number);
-  const mix = (v: number, t: number) => Math.round(v * 0.55 + t * 0.45);
-  return `${mix(r, 11)},${mix(g, 42)},${mix(b, 74)}`;
+  const lum = (r * 299 + g * 587 + b * 114) / 1000;
+  if (lum > 215) {
+    return `${Math.round(r * 0.82 + 24)},${Math.round(g * 0.74 + 14)},${Math.round(b * 0.56)}`;
+  }
+  return c;
 }
 
 function off(w: number, h: number, fn: (g: CanvasRenderingContext2D) => void) {
@@ -55,12 +58,15 @@ function sample(o: { g: CanvasRenderingContext2D; w: number; h: number }, st: nu
   const a: Sample[] = [];
   for (let y = st / 2; y < o.h; y += st) {
     for (let x = st / 2; x < o.w; x += st) {
-      const jx = x + (rnd() - 0.5) * st * 0.5;
-      const jy = y + (rnd() - 0.5) * st * 0.5;
+      const jx = x + (rnd() - 0.5) * st * 0.36;
+      const jy = y + (rnd() - 0.5) * st * 0.36;
       const ix = Math.max(0, Math.min(o.w - 1, Math.round(jx)));
       const iy = Math.max(0, Math.min(o.h - 1, Math.round(jy)));
       const i = (iy * o.w + ix) * 4;
-      if ((d[i + 3] ?? 0) > 200) a.push({ ox: jx - o.w / 2, oy: jy - o.h / 2, c: `${d[i]},${d[i + 1]},${d[i + 2]}`, lc: inkify(`${d[i]},${d[i + 1]},${d[i + 2]}`) });
+      if ((d[i + 3] ?? 0) > 175) {
+        const col = `${d[i]},${d[i + 1]},${d[i + 2]}`;
+        a.push({ ox: jx - o.w / 2, oy: jy - o.h / 2, c: col, lc: vividLight(col) });
+      }
     }
   }
   return a;
@@ -119,49 +125,42 @@ function buildFigures(particleScale: number) {
       g.closePath(); g.fill();
     });
 
-    // Túnica
+    // Túnica carmesí tradicional (como la reliquia de la Chinita)
     g.beginPath();
-    g.moveTo(176, 214);
-    g.bezierCurveTo(168, 334, 154, 460, 142, 588);
-    g.lineTo(258, 588);
-    g.bezierCurveTo(246, 460, 232, 334, 224, 214);
+    g.moveTo(174, 212);
+    g.bezierCurveTo(166, 334, 152, 460, 138, 588);
+    g.lineTo(262, 588);
+    g.bezierCurveTo(248, 460, 234, 334, 226, 212);
     g.closePath();
-    g.fillStyle = "#FFF6D8"; g.fill();
-    g.strokeStyle = "#D9B44A"; g.lineWidth = 2.2; g.stroke();
+    g.fillStyle = "#9C241B"; g.fill();
+    g.strokeStyle = "#E4A825"; g.lineWidth = 3; g.stroke();
 
-    // Decoración túnica
-    g.fillStyle = "#D89A00"; g.fillRect(148, 472, 104, 11);
-    g.fillStyle = "#D83A2A"; g.fillRect(144, 514, 112, 11);
-    g.fillStyle = "#D89A00";
+    // Decoración dorada de la túnica
+    g.fillStyle = "#E6A817"; g.fillRect(148, 472, 104, 9);
+    g.fillStyle = "#FFD54F"; g.fillRect(144, 514, 112, 8);
+    g.fillStyle = "#F5C642";
     for (let i = 0; i < 5; i++) {
       g.fillRect(196, 362 + i * 22, 8, 8);
       g.fillRect(184, 366 + i * 22, 4, 4);
       g.fillRect(212, 366 + i * 22, 4, 4);
     }
     // cenefa vertical
-    g.strokeStyle = "#E8C96A"; g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(170, 250); g.lineTo(158, 560); g.stroke();
-    g.beginPath(); g.moveTo(230, 250); g.lineTo(242, 560); g.stroke();
+    g.strokeStyle = "#F3C64A"; g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(170, 250); g.lineTo(156, 566); g.stroke();
+    g.beginPath(); g.moveTo(230, 250); g.lineTo(244, 566); g.stroke();
 
     // Velo sobre hombros
-    g.fillStyle = "#3A8EE0";
+    g.fillStyle = "#1E5CB8";
     g.beginPath();
     g.moveTo(168, 130); g.quadraticCurveTo(200, 112, 232, 130);
     g.quadraticCurveTo(224, 172, 200, 184); g.quadraticCurveTo(176, 172, 168, 130);
     g.closePath(); g.fill();
-    g.strokeStyle = "#C88700"; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = "#D49500"; g.lineWidth = 2.4; g.stroke();
 
     // Rostro
     g.fillStyle = "#F2D8C2"; g.beginPath(); g.ellipse(200, 156, 34, 42, 0, 0, 7); g.fill();
     g.strokeStyle = "#C99A74"; g.lineWidth = 2.2; g.stroke();
     g.fillStyle = "#F2BFC0"; g.beginPath(); g.ellipse(200, 162, 20, 22, 0, 0, 7); g.fill();
-    // Ojos
-    g.fillStyle = "#4A2E20";
-    g.beginPath(); g.ellipse(190, 152, 2.8, 3.4, 0, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(210, 152, 2.8, 3.4, 0, 0, 7); g.fill();
-    g.fillStyle = "#FFFFFF";
-    g.beginPath(); g.arc(191.2, 150.8, 1, 0, 7); g.fill();
-    g.beginPath(); g.arc(211.2, 150.8, 1, 0, 7); g.fill();
     // Cejas
     g.strokeStyle = "#7A5A44"; g.lineWidth = 1.6;
     g.beginPath(); g.moveTo(184, 145); g.quadraticCurveTo(190, 142, 196, 145); g.stroke();
@@ -238,52 +237,90 @@ function buildFigures(particleScale: number) {
     g.beginPath(); g.arc(200, 606, 34, Math.PI, 0); g.quadraticCurveTo(200, 594, 166, 606); g.fill();
   });
 
-  const mar = off(320, 420, (g) => {
+  const mar = off(360, 440, (g) => {
     const m = (x: number, y: number, rot: number, c1: string, c2: string, c3: string) => {
       g.save(); g.translate(x, y); g.rotate(rot);
-      g.fillStyle = "#C97A3A"; g.fillRect(-10, 40, 20, 150);
-      g.strokeStyle = "#8A4E22"; g.lineWidth = 2; g.strokeRect(-10, 40, 20, 150);
-      g.beginPath(); g.arc(0, 196, 14, 0, 7); g.fillStyle = "#C97A3A"; g.fill(); g.stroke();
+      g.fillStyle = "#B36326"; g.fillRect(-10, 42, 20, 150);
+      g.strokeStyle = "#7D4014"; g.lineWidth = 2.4; g.strokeRect(-10, 42, 20, 150);
+      g.beginPath(); g.arc(0, 198, 14, 0, 7); g.fillStyle = "#C97A3A"; g.fill(); g.stroke();
       g.beginPath(); g.ellipse(0, 0, 56, 70, 0, 0, 7); g.fillStyle = c1; g.fill();
-      g.strokeStyle = "#8A5A1A"; g.lineWidth = 2.5; g.stroke();
+      g.strokeStyle = "#9C6214"; g.lineWidth = 3; g.stroke();
       g.save(); g.clip(); g.lineWidth = 14;
-      ([[-20, c2], [14, c3], [46, c2]] as [number, string][]).forEach(([yy, c]) => { g.strokeStyle = c as string; g.beginPath(); g.moveTo(-62, yy as number); g.quadraticCurveTo(0, (yy as number) + 20, 62, yy as number); g.stroke(); });
+      ([[-22, c2], [12, c3], [44, c2]] as [number, string][]).forEach(([yy, c]) => { g.strokeStyle = c as string; g.beginPath(); g.moveTo(-62, yy as number); g.quadraticCurveTo(0, (yy as number) + 20, 62, yy as number); g.stroke(); });
+      g.fillStyle = "#FFF7D6";
+      for (let dx = -34; dx <= 34; dx += 17) { g.beginPath(); g.arc(dx, -4, 3.2, 0, 7); g.fill(); }
       g.restore(); g.restore();
     };
-    m(95, 95, -0.32, "#F4C21A", "#E83F6A", "#14A8C8");
-    m(225, 115, 0.28, "#F0A0B4", "#F4C21A", "#4CB8E8");
+    m(112, 130, -0.32, "#EEB814", "#D83464", "#12A2C4");
+    m(246, 150, 0.28, "#E682A8", "#EEB814", "#289EE0");
+    // Notas musicales y ondas de ritmo doradas (como la referencia)
+    const note = (nx: number, ny: number, sc: number, dbl: boolean) => {
+      g.save(); g.translate(nx, ny); g.scale(sc, sc);
+      g.fillStyle = "#C98910"; g.strokeStyle = "#C98910"; g.lineWidth = 3.2;
+      g.beginPath(); g.ellipse(-6, 12, 6, 4.5, -0.3, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(-1, 11); g.lineTo(-1, -12);
+      if (dbl) {
+        g.ellipse(10, 9, 6, 4.5, -0.3, 0, 7); g.fill();
+        g.moveTo(15, 8); g.lineTo(15, -15);
+        g.moveTo(-1, -12); g.lineTo(15, -15);
+      } else {
+        g.quadraticCurveTo(8, -9, 10, -2);
+      }
+      g.stroke(); g.restore();
+    };
+    note(165, 48, 0.95, true);
+    note(272, 68, 0.85, false);
+    note(54, 214, 0.8, false);
+    g.strokeStyle = "#D49820"; g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(34, 154); g.quadraticCurveTo(22, 174, 38, 194); g.stroke();
+    g.beginPath(); g.moveTo(318, 134); g.quadraticCurveTo(334, 156, 314, 180); g.stroke();
   });
 
-  const cua = off(240, 440, (g) => {
-    g.fillStyle = "#E8963A"; g.beginPath(); g.ellipse(120, 315, 86, 84, 0, 0, 7); g.fill();
-    g.strokeStyle = "#A85A18"; g.lineWidth = 3; g.stroke();
-    g.beginPath(); g.ellipse(120, 225, 64, 60, 0, 0, 7); g.fillStyle = "#E8963A"; g.fill(); g.stroke();
-    g.fillStyle = "#A85A18"; g.fillRect(96, 50, 48, 190);
-    g.strokeStyle = "#7A3E10"; g.lineWidth = 2; g.strokeRect(96, 50, 48, 190);
+  const cua = off(250, 450, (g) => {
+    g.fillStyle = "#C9752C"; g.beginPath(); g.ellipse(125, 320, 86, 84, 0, 0, 7); g.fill();
+    g.strokeStyle = "#7D3F10"; g.lineWidth = 3.5; g.stroke();
+    g.beginPath(); g.ellipse(125, 230, 64, 60, 0, 0, 7); g.fillStyle = "#D48438"; g.fill(); g.stroke();
+    // mástil y trastes
+    g.fillStyle = "#8C4816"; g.fillRect(101, 52, 48, 192);
+    g.strokeStyle = "#5C2C0A"; g.lineWidth = 2.4; g.strokeRect(101, 52, 48, 192);
+    g.fillStyle = "#E8B030";
+    for (let fy = 74; fy <= 198; fy += 24) { g.fillRect(103, fy, 44, 2.8); }
+    // clavijero + clavijas
     g.beginPath();
-    g.moveTo(94, 16); g.lineTo(94, 54); g.quadraticCurveTo(94, 64, 104, 64); g.lineTo(136, 64); g.quadraticCurveTo(146, 64, 146, 54); g.lineTo(146, 16); g.quadraticCurveTo(146, 6, 136, 6); g.lineTo(104, 6); g.quadraticCurveTo(94, 6, 94, 16); g.closePath();
-    g.fillStyle = "#A85A18"; g.fill(); g.stroke();
-    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(120, 300, 24, 0, 7); g.fill();
+    g.moveTo(99, 18); g.lineTo(99, 56); g.quadraticCurveTo(99, 66, 109, 66); g.lineTo(141, 66); g.quadraticCurveTo(151, 66, 151, 56); g.lineTo(151, 18); g.quadraticCurveTo(151, 8, 141, 8); g.lineTo(109, 8); g.quadraticCurveTo(99, 8, 99, 18); g.closePath();
+    g.fillStyle = "#9C521A"; g.fill(); g.stroke();
+    g.fillStyle = "#F0C86A";
+    [[-12, 26], [-12, 42], [12, 26], [12, 42]].forEach(([dx, dy]) => {
+      g.beginPath(); g.arc(125 + dx! * 2.2, dy!, 4.5, 0, 7); g.fill();
+    });
+    // boca y roseta
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(125, 305, 23, 0, 7); g.fill();
     g.globalCompositeOperation = "source-over";
-    g.strokeStyle = "#E8A800"; g.lineWidth = 7; g.beginPath(); g.arc(120, 300, 31, 0, 7); g.stroke();
-    g.strokeStyle = "#D48A10"; g.lineWidth = 2.5; g.beginPath(); g.arc(120, 300, 42, 0, 7); g.stroke();
-    g.fillStyle = "#F2C84A"; g.fillRect(96, 368, 48, 9);
+    g.strokeStyle = "#F2B824"; g.lineWidth = 7; g.beginPath(); g.arc(125, 305, 30, 0, 7); g.stroke();
+    g.strokeStyle = "#B86E10"; g.lineWidth = 2.8; g.beginPath(); g.arc(125, 305, 41, 0, 7); g.stroke();
+    g.fillStyle = "#F2C84A"; g.fillRect(99, 372, 52, 10);
   });
 
+  const small = typeof window !== "undefined" && (window.innerWidth < 700 || (navigator.hardwareConcurrency || 4) <= 4);
+  const step = small ? 6 : 5;
   const G: Fig[] = [
-    { n: "chin", cx: 600, cy: 318, k: 1, st: 8, o: chin, hw: 132, hh: 312, ang: 0, shake: 0, p: [], links: [] },
-    { n: "mar", cx: 215, cy: 395, k: 0.85, st: 8, o: mar, hw: 140, hh: 200, ang: 0, shake: 0, p: [], links: [] },
-    { n: "cua", cx: 985, cy: 385, k: 0.85, st: 8, o: cua, hw: 100, hh: 210, ang: 0, shake: 0, p: [], links: [] },
+    { n: "chin", cx: 600, cy: 338, k: 1.16, st: step, o: chin, hw: 132, hh: 312, ang: 0, shake: 0, p: [], links: [] },
+    { n: "mar", cx: 205, cy: 405, k: 1.0, st: step, o: mar, hw: 155, hh: 210, ang: 0, shake: 0, p: [], links: [] },
+    { n: "cua", cx: 995, cy: 402, k: 1.0, st: step, o: cua, hw: 105, hh: 215, ang: 0, shake: 0, p: [], links: [] },
   ];
 
   const parts: Particle[] = [];
   G.forEach((gfig) => {
     sample(gfig.o, gfig.st).forEach((s) => {
+      const ang = rnd() * Math.PI * 2;
+      const dist = 70 + rnd() * 170;
+      const sx0 = cl(gfig.cx + Math.cos(ang) * dist, 30, W0 - 30);
+      const sy0 = cl(gfig.cy + Math.sin(ang) * dist, 30, H0 - 30);
       const p: Particle = {
         ...s, g: gfig,
-        x: rnd() * W0, y: rnd() * H0, vx: 0, vy: 0,
-        sx: rnd() * W0, sy: rnd() * H0,
-        ph: rnd() * 6.28, d: rnd(), r: (1.0 + rnd() * 1.25) * particleScale, e: 0,
+        x: sx0, y: sy0, vx: 0, vy: 0,
+        sx: sx0, sy: sy0,
+        ph: rnd() * 6.28, d: rnd() * 0.55, r: (1.25 + rnd() * 1.35) * particleScale, e: 0,
       };
       gfig.p.push(p); parts.push(p);
     });
@@ -305,6 +342,7 @@ function buildFigures(particleScale: number) {
 
 export function HomeChinita(_props: Props) {
   const { lang } = useI18n();
+  const theme = _props.theme ?? "auto";
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const capRef = useRef<HTMLParagraphElement | null>(null);
@@ -404,12 +442,23 @@ export function HomeChinita(_props: Props) {
     cv.addEventListener("click", onClick);
     cv.addEventListener("pointerdown", onDown, { passive: true });
 
+    let needsSnap = true;
+    let lastW = 0;
+    let lastH = 0;
     const layout = () => {
       const w = Math.min(W0, wrap.clientWidth);
-      S = w / W0;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cv.width = Math.floor(w * dpr);
-      cv.height = Math.floor(H0 * S * dpr);
+      const nextS = w / W0;
+      if (Math.abs(nextS - S) > 0.001) needsSnap = true;
+      S = nextS;
+      dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.25 : 1.75);
+      const nw = Math.floor(w * dpr);
+      const nh = Math.floor(H0 * S * dpr);
+      if (nw !== lastW || nh !== lastH) {
+        cv.width = nw;
+        cv.height = nh;
+        lastW = nw;
+        lastH = nh;
+      }
       cv.style.width = w + "px";
       cv.style.height = (H0 * S) + "px";
     };
@@ -418,35 +467,39 @@ export function HomeChinita(_props: Props) {
     const io = new IntersectionObserver((entries) => { visible = entries[0]?.isIntersecting ?? true; }, { threshold: 0.05 });
     io.observe(cv);
 
+    let lastDraw = 0;
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
-      if (!visible) return;
+      if (!visible || document.hidden) return;
+      if (t - lastDraw < 32) return; // ~30fps para ahorrar CPU
+      if (reduce && lastDraw > 0) { return; }
+      lastDraw = t;
       const time = t / 1000;
       const r = cv.getBoundingClientRect();
       const vh = window.innerHeight;
-      const tg = reduce ? 1 : cl((vh * 0.95 - r.top) / (vh * 0.75), 0, 1);
-      P += (tg - P) * 0.06;
+      const tg = reduce ? 1 : cl((vh * 0.95 - r.top) / (vh * 0.72), 0, 1);
+      P += (tg - P) * (reduce ? 1 : 0.14);
 
-      const dark = document.documentElement.dataset.theme === "dark";
+      const siteDark = theme === "light" ? false : theme === "auto" ? document.documentElement.dataset.theme === "dark" : true;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W0 * S, H0 * S);
-      ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+      ctx.globalCompositeOperation = "source-over";
 
-      // estrellas / destellos de fondo
+      // estrellas / destellos de fondo (nítidos en claro y oscuro)
       stars.forEach((s) => {
-        const tw = 0.2 + 0.35 * Math.sin(time * 1.5 + s.ph);
-        ctx.fillStyle = dark
-          ? `rgba(255,255,255,${Math.max(0, tw)})`
-          : `rgba(116,78,14,${0.3 + Math.max(0, tw) * 0.55})`;
-        ctx.beginPath(); ctx.arc(s.x * S, s.y * S, s.r * S * 0.9, 0, 7); ctx.fill();
+        const tw = 0.25 + 0.4 * Math.sin(time * 1.6 + s.ph);
+        ctx.fillStyle = siteDark
+          ? `rgba(255,244,205,${Math.max(0.12, tw)})`
+          : `rgba(168,120,24,${0.22 + Math.max(0, tw) * 0.42})`;
+        ctx.beginPath(); ctx.arc(s.x * S, s.y * S, s.r * S * 1.0, 0, 7); ctx.fill();
       });
 
-      // halo dorado
+      // halo dorado luminoso
       const c0 = G[0]!;
-      const gr = ctx.createRadialGradient(c0.cx * S, (c0.cy - 150) * S, 10 * S, c0.cx * S, (c0.cy - 150) * S, 300 * S);
-      const pu = 0.8 + 0.2 * Math.sin(time * 1.6);
-      gr.addColorStop(0, dark ? `rgba(255,205,90,${0.42 * P * pu})` : `rgba(255,190,70,${0.34 * P * pu})`);
+      const gr = ctx.createRadialGradient(c0.cx * S, (c0.cy - 170) * S, 10 * S, c0.cx * S, (c0.cy - 150) * S, 370 * S);
+      const pu = 0.85 + 0.15 * Math.sin(time * 1.6);
+      gr.addColorStop(0, siteDark ? `rgba(255,212,96,${0.42 * P * pu})` : `rgba(255,214,96,${0.34 * P * pu})`);
       gr.addColorStop(1, "rgba(255,200,80,0)");
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W0 * S, H0 * S);
 
@@ -456,60 +509,68 @@ export function HomeChinita(_props: Props) {
       G.forEach((gfig) => {
         const ca = Math.cos(gfig.ang), sa = Math.sin(gfig.ang), k = gfig.k * S * (gfig === c0 ? br : 1);
         gfig.p.forEach((p) => {
-          const e = ease(cl((P * 1.5 - p.d) / 0.5, 0, 1)); p.e = e;
-          const sx = p.sx * S + Math.sin(time * 0.4 + p.ph) * 18;
-          const sy = p.sy * S + Math.cos(time * 0.35 + p.ph) * 18;
+          const e = ease(cl((P * 1.45 - p.d) / 0.45, 0, 1)); p.e = e;
+          const sx = p.sx * S + Math.sin(time * 0.4 + p.ph) * 14;
+          const sy = p.sy * S + Math.cos(time * 0.35 + p.ph) * 14;
           const tx = gfig.cx * S + (p.ox * ca - p.oy * sa) * k;
           const ty = gfig.cy * S + (p.ox * sa + p.oy * ca) * k;
           const dx = sx + (tx - sx) * e; const dy = sy + (ty - sy) * e;
-          p.vx += (dx - p.x) * 0.09; p.vy += (dy - p.y) * 0.09;
-          const mdx = p.x - mx, mdy = p.y - my, md = Math.hypot(mdx, mdy);
-          if (md < 90 * S && md > 0) { const f = (1 - md / (90 * S)) * 2.4; p.vx += mdx / md * f; p.vy += mdy / md * f; }
-          p.vx *= 0.84; p.vy *= 0.84; p.x += p.vx; p.y += p.vy;
+          if (needsSnap) {
+            p.x = dx; p.y = dy; p.vx = 0; p.vy = 0;
+          } else {
+            p.vx += (dx - p.x) * 0.22; p.vy += (dy - p.y) * 0.22;
+            const mdx = p.x - mx, mdy = p.y - my, md = Math.hypot(mdx, mdy);
+            if (md < 90 * S && md > 0) { const f = (1 - md / (90 * S)) * 2.4; p.vx += mdx / md * f; p.vy += mdy / md * f; }
+            p.vx *= 0.76; p.vy *= 0.76; p.x += p.vx; p.y += p.vy;
+          }
         });
         const ge = ease(cl(P * 1.2 - 0.2, 0, 1));
-        ctx.lineWidth = dark ? 0.8 : 0.9;
+        ctx.lineWidth = 0.85;
         gfig.links.forEach(([a, b, dist]) => {
           const dd = Math.hypot(a.x - b.x, a.y - b.y);
           if (dd > dist * k * 2.2) return;
-          const alpha = (dark ? 0.16 : 0.26) * ge * (1 - dd / (dist * k * 2.2));
-          ctx.strokeStyle = dark ? `rgba(255,240,200,${alpha})` : `rgba(96,62,14,${alpha})`;
+          const alpha = (siteDark ? 0.2 : 0.18) * ge * (1 - dd / (dist * k * 2.2));
+          ctx.strokeStyle = siteDark ? `rgba(255,240,200,${alpha})` : `rgba(140,92,20,${alpha})`;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         });
       });
 
-      parts.forEach((p) => {
-        const tw = 0.62 + 0.38 * Math.sin(time * 2.2 + p.ph);
-        const baseR = p.r * S * (0.55 + 0.45 * p.e);
-        const a = (dark ? (0.28 + 0.72 * p.e) : (0.46 + 0.42 * p.e)) * tw;
-        if (dark) {
-          // halo suave
-          ctx.fillStyle = `rgba(${p.c},${a * 0.28})`;
-          ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 2.1, 0, 7); ctx.fill();
-          // núcleo
-          ctx.fillStyle = `rgba(${p.c},${a})`;
-          ctx.beginPath(); ctx.arc(p.x, p.y, baseR, 0, 7); ctx.fill();
-          // destello mini-estrella
-          if (p.e > 0.7 && tw > 0.88) {
-            ctx.strokeStyle = `rgba(255,252,235,${a * 0.55})`;
-            ctx.lineWidth = 0.7 * S;
+      needsSnap = false;
+      parts.forEach((p, idx) => {
+        const tw = 0.72 + 0.28 * Math.sin(time * 2.3 + p.ph);
+        const baseR = p.r * S * (0.65 + 0.38 * p.e);
+        const a = (0.48 + 0.52 * p.e) * tw;
+        if (siteDark) {
+          if (idx % 4 === 0) {
+            ctx.globalCompositeOperation = "lighter";
+            ctx.fillStyle = `rgba(${p.c},${a * 0.28})`;
+            ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 2.1, 0, 7); ctx.fill();
+            ctx.globalCompositeOperation = "source-over";
+          }
+          ctx.fillStyle = `rgba(${p.c},${Math.min(0.98, a + 0.12)})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 1.05, 0, 7); ctx.fill();
+          if (p.e > 0.7 && tw > 0.92) {
+            ctx.strokeStyle = `rgba(255,250,220,${a * 0.68})`;
+            ctx.lineWidth = 0.75 * S;
             ctx.beginPath();
-            ctx.moveTo(p.x - baseR * 2.2, p.y); ctx.lineTo(p.x + baseR * 2.2, p.y);
-            ctx.moveTo(p.x, p.y - baseR * 2.2); ctx.lineTo(p.x, p.y + baseR * 2.2);
+            ctx.moveTo(p.x - baseR * 2.3, p.y); ctx.lineTo(p.x + baseR * 2.3, p.y);
+            ctx.moveTo(p.x, p.y - baseR * 2.3); ctx.lineTo(p.x, p.y + baseR * 2.3);
             ctx.stroke();
           }
         } else {
-          // modo claro: halo cálido + núcleo oscurecido para leerse sobre el celeste
-          ctx.fillStyle = `rgba(255,208,110,${a * 0.26})`;
-          ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 2.0, 0, 7); ctx.fill();
-          ctx.fillStyle = `rgba(${p.lc},${Math.min(0.94, a + 0.22)})`;
-          ctx.beginPath(); ctx.arc(p.x, p.y, baseR, 0, 7); ctx.fill();
-          if (p.e > 0.72 && tw > 0.9) {
-            ctx.strokeStyle = `rgba(96,62,14,${a * 0.5})`;
-            ctx.lineWidth = 0.6 * S;
+          // Modo claro idéntico al modelo: colores vivos, brillo dorado sutil y destellos blancos
+          if (idx % 4 === 0) {
+            ctx.fillStyle = `rgba(255,214,96,${a * 0.26})`;
+            ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 2.1, 0, 7); ctx.fill();
+          }
+          ctx.fillStyle = `rgba(${p.lc},${Math.min(0.98, a + 0.14)})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, baseR * 1.06, 0, 7); ctx.fill();
+          if (p.e > 0.72 && tw > 0.92) {
+            ctx.strokeStyle = `rgba(255,248,210,${a * 0.85})`;
+            ctx.lineWidth = 0.85 * S;
             ctx.beginPath();
-            ctx.moveTo(p.x - baseR * 1.8, p.y); ctx.lineTo(p.x + baseR * 1.8, p.y);
-            ctx.moveTo(p.x, p.y - baseR * 1.8); ctx.lineTo(p.x, p.y + baseR * 1.8);
+            ctx.moveTo(p.x - baseR * 2.1, p.y); ctx.lineTo(p.x + baseR * 2.1, p.y);
+            ctx.moveTo(p.x, p.y - baseR * 2.1); ctx.lineTo(p.x, p.y + baseR * 2.1);
             ctx.stroke();
           }
         }
@@ -522,7 +583,7 @@ export function HomeChinita(_props: Props) {
         for (let i = 0; i < 4; i++) {
           amp[i] = (amp[i] ?? 0) * 0.96;
           const x = cuaG.cx * S + (-18 + 12 * i) * k;
-          ctx.strokeStyle = dark ? `rgba(255,243,214,${0.85 * cl((P - 0.6) * 3, 0, 1)})` : `rgba(120,72,20,${0.7 * cl((P - 0.6) * 3, 0, 1)})`;
+          ctx.strokeStyle = siteDark ? `rgba(255,243,214,${0.88 * cl((P - 0.6) * 3, 0, 1)})` : `rgba(232,168,24,${0.85 * cl((P - 0.6) * 3, 0, 1)})`;
           ctx.beginPath();
           for (let j = 0; j <= 20; j++) {
             const u = j / 20;
@@ -537,7 +598,7 @@ export function HomeChinita(_props: Props) {
         const a = (performance.now() - ring.t) / 1200;
         if (a >= 1) ring = null;
         else {
-          ctx.strokeStyle = dark ? `rgba(255,224,138,${1 - a})` : `rgba(210,150,20,${(1 - a) * 0.8})`;
+          ctx.strokeStyle = siteDark ? `rgba(255,224,138,${1 - a})` : `rgba(220,156,16,${(1 - a) * 0.88})`;
           ctx.lineWidth = 3 * S;
           ctx.beginPath(); ctx.arc(c0.cx * S, (c0.cy - 60) * S, (30 + a * 420) * S, 0, 7); ctx.stroke();
         }
@@ -557,7 +618,7 @@ export function HomeChinita(_props: Props) {
       if (AC) { try { AC.close(); } catch {} }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, _props.particleScale]);
+  }, [lang, _props.particleScale, theme]);
 
   useEffect(() => { if (stateRef.current) stateRef.current.setMute(!soundOn); }, [soundOn]);
 
@@ -568,7 +629,7 @@ export function HomeChinita(_props: Props) {
   };
 
   return (
-    <section className="mhc" aria-label={lang === "es" ? "La Chinita, las maracas y el cuatro de Maracaibo" : "La Chinita, maracas and cuatro of Maracaibo"}>
+    <section className="mhc" data-theme={theme === "auto" ? undefined : theme} aria-label={lang === "es" ? "La Chinita, las maracas y el cuatro de Maracaibo" : "La Chinita, maracas and cuatro of Maracaibo"}>
       <div className="mhc__inner">
         <div ref={wrapRef} className="mhc__canvas-wrap">
           <canvas ref={canvasRef} className="mhc__canvas" width={1200} height={640} role="img" aria-label={lang === "es" ? "La Virgen de la Chinita, unas maracas y un cuatro formados por puntos luminosos" : "The Virgin of La Chinita, maracas and a cuatro made of glowing dots"} />

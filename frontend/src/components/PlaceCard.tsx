@@ -39,7 +39,7 @@ export function PlaceCard({ place: rawPlace, onOpen, onToggleSave, saved = false
         <span className="mt-card__badges">
           <span className="mt-badge mt-badge--cat">
             {category && <CategoryIcon name={category.icon} width={14} height={14} />}
-            <span className="mt-badge__text">{category ? t(category.nameKey) : place.categoryName}</span>
+            <span className="mt-badge__text">{category ? (category.label || t(category.nameKey)) : place.categoryName}</span>
           </span>
           {place.panoUrl && (
             <span className="mt-badge mt-badge--sun">

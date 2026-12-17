@@ -25,12 +25,34 @@
 :root[data-theme="dark"] .mte2-title span { color: #FFC83D; }
 .mte2-lead { margin: 0; max-width: 60ch; color: var(--mt-text-soft); font-size: var(--mt-fs-body); line-height: 1.6; margin-inline: auto; }
 
+.mte2-quicknav-wrap { display: grid; justify-items: center; gap: 10px; margin-top: 8px; width: 100%; }
+.mte2-quicknav-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--mt-glass-border);
+  background: var(--mt-glass-strong);
+  color: var(--mt-text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--mt-shadow-soft);
+}
+.mte2-quicknav-toggle:hover { background: var(--mt-sun-300); color: var(--mt-ink); }
+.mte2-quicknav-caret { font-size: 0.9rem; line-height: 1; transition: transform 160ms ease; }
+.mte2-quicknav-caret.is-open { transform: rotate(180deg); }
+:root[data-theme="dark"] .mte2-quicknav-toggle { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); }
+:root[data-theme="dark"] .mte2-quicknav-toggle:hover { background: var(--mt-sun-500); color: var(--mt-ink); }
 .mte2-quicknav {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 .mte2-quicknav button {
   display: inline-flex;
@@ -235,12 +257,21 @@
   .mte2-instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
-  .mte2-months { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .mte2-months { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; margin-bottom: 10px; }
+  .mte2-month { min-height: 30px; font-size: 10px; }
+  .mte2-calgrid { gap: 4px; }
+  .mte2-calgrid__cell { min-height: 32px; font-size: 12px; border-radius: 10px; }
+  .mte2-calendar { padding: 12px; border-radius: 18px; }
+  .mte2-cal__detail { min-height: 0; padding: 16px; border-radius: 20px; }
+  .mte2-cal__bigdate span { font-size: clamp(1.8rem, 8vw, 2.6rem); }
+  .mte2-cal__title { font-size: 1.2rem; }
+  .mte2-cal__text { margin-top: 10px; font-size: 0.9rem; line-height: 1.55; }
+  .mte2-event-pills { gap: 6px; margin-top: 10px; }
+  .mte2-pill { padding: 7px 10px; font-size: 11px; }
   .mte2-foods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .mte2-food { padding: 12px; border-radius: 18px; }
   .mte2-food__fig { min-height: 88px; }
   .mte2-traditions { grid-template-columns: minmax(0, 1fr); }
-  .mte2-cal__detail { min-height: 0; }
 }
 @media (max-width: 420px) {
   .mte2-instruments { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

@@ -303,6 +303,7 @@ export function EssencePage({ onOpenPlace }: Props) {
   const { lang } = useI18n();
   const [activeEvent, setActiveEvent] = useState(0);
   const [month, setMonth] = useState<number>(11); // noviembre por defecto (Feria/Bajada)
+  const [showSections, setShowSections] = useState(false);
   const ev = EVENTS[activeEvent] ?? EVENTS[0]!;
 
   const monthEvents = useMemo(() => EVENTS.filter((e) => e.month === month).sort((a,b)=>a.day-b.day), [month]);
@@ -339,13 +340,22 @@ export function EssencePage({ onOpenPlace }: Props) {
           <p className="mte2-kicker"><IconSparkles width={15} height={15} /> {lang === "es" ? "Esencia marabina" : "Maracaibo essence"}</p>
           <h1 className="mte2-title">{lang === "es" ? <>Lo que hace a Maracaibo <span>única</span></> : <>What makes Maracaibo <span>unique</span></>}</h1>
           <p className="mte2-lead">{lang === "es" ? "Música, fe, sabores y tradiciones que se sienten en cada calle. Descubre el alma zuliana." : "Music, faith, flavors and traditions felt in every street. Discover the Zulia soul."}</p>
-          <nav className="mte2-quicknav" aria-label={lang === "es" ? "Secciones de cultura" : "Culture sections"}>
-            <button type="button" onClick={() => jumpTo("cultura-calendario")}><IconCalendar width={15} height={15} /> {lang === "es" ? "Calendario" : "Calendar"}</button>
-            <button type="button" onClick={() => jumpTo("cultura-instrumentos")}><CategoryIcon name="music" width={15} height={15} /> {lang === "es" ? "Instrumentos" : "Instruments"}</button>
-            <button type="button" onClick={() => jumpTo("cultura-musica")}><IconSun width={15} height={15} /> {lang === "es" ? "Música" : "Music"}</button>
-            <button type="button" onClick={() => jumpTo("cultura-sabores")}><CategoryIcon name="utensils" width={15} height={15} /> {lang === "es" ? "Sabores" : "Flavors"}</button>
-            <button type="button" onClick={() => jumpTo("cultura-tradiciones")}><IconSparkles width={15} height={15} /> {lang === "es" ? "Tradiciones" : "Traditions"}</button>
-          </nav>
+          <div className="mte2-quicknav-wrap">
+            <button type="button" className="mte2-quicknav-toggle" aria-expanded={showSections} aria-controls="mte2-quicknav" onClick={() => setShowSections((v) => !v)}>
+              <IconSparkles width={15} height={15} />
+              <span>{lang === "es" ? "Secciones" : "Sections"}</span>
+              <span className={`mte2-quicknav-caret${showSections ? " is-open" : ""}`} aria-hidden="true">▾</span>
+            </button>
+            {showSections && (
+              <nav id="mte2-quicknav" className="mte2-quicknav" aria-label={lang === "es" ? "Secciones de cultura" : "Culture sections"}>
+                <button type="button" onClick={() => { jumpTo("cultura-calendario"); setShowSections(false); }}><IconCalendar width={15} height={15} /> {lang === "es" ? "Calendario" : "Calendar"}</button>
+                <button type="button" onClick={() => { jumpTo("cultura-instrumentos"); setShowSections(false); }}><CategoryIcon name="music" width={15} height={15} /> {lang === "es" ? "Instrumentos" : "Instruments"}</button>
+                <button type="button" onClick={() => { jumpTo("cultura-musica"); setShowSections(false); }}><IconSun width={15} height={15} /> {lang === "es" ? "Música" : "Music"}</button>
+                <button type="button" onClick={() => { jumpTo("cultura-sabores"); setShowSections(false); }}><CategoryIcon name="utensils" width={15} height={15} /> {lang === "es" ? "Sabores" : "Flavors"}</button>
+                <button type="button" onClick={() => { jumpTo("cultura-tradiciones"); setShowSections(false); }}><IconSparkles width={15} height={15} /> {lang === "es" ? "Tradiciones" : "Traditions"}</button>
+              </nav>
+            )}
+          </div>
         </div>
       </section>
 

@@ -669,8 +669,12 @@
 .mth-featflip__name svg { flex: none; margin-top: 2px; color: var(--c-from); }
 .mth-featflip__back .mth-feat__desc {
   color: var(--mt-text-soft);
-  font-size: 0.95rem;
-  line-height: 1.6;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .mth-featflip__cta {
   margin-top: auto;
@@ -690,10 +694,14 @@
   .mth-feat-spiral { width: 90px; opacity: 0.75; }
 }
 @media (max-width: 640px) {
-  .mth-featured--scrolly { min-height: 210vh; }
+  .mth-featured--scrolly { min-height: 190vh; }
   .mth-feat-spiral { left: 18px; transform: none; width: 54px; opacity: 0.6; }
   .mth-featured--scrolly .mth-feat-list { padding-left: 10px; }
-  .mth-featflip__inner { min-height: 230px; }
+  .mth-featflip__inner { min-height: 210px; }
+  .mth-featflip__back { padding: 14px; gap: 8px; }
+  .mth-featflip__front .mth-feat__body { padding: 10px 12px 12px; gap: 6px; }
+  .mth-featflip__front .mth-feat__body strong { font-size: 0.94rem; }
+  .mth-featflip__name { font-size: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mth-featflip__inner { transition: none; }

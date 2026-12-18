@@ -13,7 +13,7 @@
     "heroLead": "",
     "heroSlides": [
       { "slug": "puente-rafael-urdaneta", "title": "Puente General Rafael Urdaneta", "image": "/media/sitios/puente-rafael-urdaneta/portada.jpg", "objectPosition": "50% 54%" },
-      { "slug": "vereda-del-lago", "title": "Vereda del Lago", "image": "/media/sitios/vereda-del-lago/portada.jpg", "objectPosition": "50% 48%" },
+      { "slug": "basilica-chiquinquira", "title": "Basílica de Nuestra Señora de Chiquinquirá", "image": "/media/sitios/basilica-chiquinquira/portada.jpg", "objectPosition": "50% 45%" },
       { "slug": "santa-lucia", "title": "Barrio Santa Lucía", "image": "/media/sitios/santa-lucia/portada.jpg", "objectPosition": "50% 42%" },
       { "slug": "paseo-del-lago", "title": "Paseo del Lago", "image": "/media/sitios/paseo-del-lago/portada.jpg", "objectPosition": "50% 52%" }
     ],

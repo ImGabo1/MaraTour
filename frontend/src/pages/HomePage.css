@@ -34,7 +34,12 @@
 @media (max-width: 719px) {
   .mth-hero__photo { object-position: 62% 60%; }
   .mth-hero__shade {
-    background: linear-gradient(180deg, rgba(8, 38, 78, 0.78) 0%, rgba(8, 38, 78, 0.55) 55%, rgba(8, 38, 78, 0.2) 100%);
+    background: linear-gradient(180deg, rgba(8, 38, 78, 0.34) 0%, rgba(8, 38, 78, 0.18) 55%, rgba(8, 38, 78, 0.06) 100%);
+  }
+  .mth-hero--editorial .mth-hero__shade {
+    background:
+      linear-gradient(180deg, rgba(8, 38, 72, 0.30) 0%, rgba(8, 38, 72, 0.14) 45%, rgba(8, 38, 72, 0.22) 100%),
+      radial-gradient(ellipse 60% 45% at 60% 18%, rgba(255, 224, 110, 0.14) 0%, rgba(255, 200, 61, 0) 72%);
   }
 }
 :root[data-theme="dark"] .mth-hero__shade {
@@ -856,9 +861,9 @@
 }
 :root[data-theme="dark"] .mth-hero--editorial .mth-hero__shade {
   background:
-    linear-gradient(94deg, rgba(6, 22, 38, 0.84) 0%, rgba(6, 22, 38, 0.46) 40%, rgba(6, 22, 38, 0.18) 100%),
-    radial-gradient(ellipse 50% 56% at 74% 20%, rgba(79, 195, 247, 0.24) 0%, rgba(255, 200, 61, 0.08) 48%, rgba(79, 195, 247, 0) 74%),
-    linear-gradient(180deg, rgba(6, 22, 38, 0.16) 0%, rgba(6, 22, 38, 0) 45%, rgba(6, 22, 38, 0.72) 100%);
+    linear-gradient(94deg, rgba(6, 22, 38, 0.52) 0%, rgba(6, 22, 38, 0.26) 40%, rgba(6, 22, 38, 0.10) 100%),
+    radial-gradient(ellipse 50% 56% at 74% 20%, rgba(79, 195, 247, 0.18) 0%, rgba(255, 200, 61, 0.06) 48%, rgba(79, 195, 247, 0) 74%),
+    linear-gradient(180deg, rgba(6, 22, 38, 0.10) 0%, rgba(6, 22, 38, 0) 45%, rgba(6, 22, 38, 0.38) 100%);
 }
 
 /* Marco arquitectónico interior */
